@@ -2,7 +2,9 @@ name: World tick
 # Advances the shared Bot Nation world and saves it to the `state` branch.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Off-peak minutes: GitHub delays or drops busy */15 and top-of-hour schedules.
+    # tick.js still calls the model at most every 30 minutes and runs the mirror about once a day.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch: {}
 permissions:
   contents: write
