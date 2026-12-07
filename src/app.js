@@ -335,7 +335,7 @@ function who(c, extra) { if (!c) return ''; return `<span class="who ${c.alive ?
 function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
 function renderPanels() {
   if (!S) return; dirtyPanels = false;
-  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit();
+  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror();
 }
 function updateHeader() {
   if (!S) return;
@@ -361,6 +361,7 @@ function renderCensus() {
     <h3>Population</h3><div class="chart"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#ffc914" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="0,100 ${pts} 300,100" fill="#ffc91422" stroke="none"/></svg><div class="muted" style="font-size:11px;display:flex;justify-content:space-between"><span>${when(t0)}</span><span>peak ${maxP}</span><span>now</span></div></div>
     <h3>Generations alive</h3><div class="bars">${Object.keys(gens).sort((a, b) => a - b).map(g => `<span>Generation ${g}</span><span class="b"><i style="width:${gens[g] / al.length * 100}%;background:#29b6f6"></i></span><span>${gens[g]}</span>`).join('')}</div>
     <h3>Family tree</h3><div class="tree">${familyTree()}</div>
+    ${(S.memorial || []).length ? '<h3>Remembered</h3>' + S.memorial.slice(-6).reverse().map(e => `<div class="jr old">${esc(e.jr[e.jr.length - 1].text)}<small>${esc(e.name)} · generation ${e.gen} · years ${e.born}–${e.died}</small></div>`).join('') : ''}
     <h3>Everyone alive</h3><div class="links">${al.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => who(c)).join('')}</div>`;
   p.innerHTML = html; bindWho(p);
 }
@@ -412,6 +413,27 @@ function renderNations() {
   }).join('') + (fallen.length ? `<h3>Fallen nations</h3><p class="muted">${fallen.map(n => esc(n.name)).join(', ')}</p>` : '');
   bindWho(p);
 }
+function journalHtml(c) {
+  const jr = (c.jr || []).slice().reverse();
+  const ai = S.ai || {}, on = ai.mode === 'model' && ai.model;
+  let h = `<h3>${c.alive ? 'Private journal' : 'Archived journal'}</h3>`;
+  if (c.legacy && c.alive) h += `<div class="legacy">A line left by ${esc(c.legacy.from)}: “${esc(c.legacy.text)}”</div>`;
+  if (jr.length) h += jr.map((e, i) => `<div class="jr ${i ? 'old' : ''}">${esc(e.text)}<small>${when(e.t)}</small></div>`).join('');
+  else h += `<p class="muted">${on ? (c.alive ? 'Nothing written yet. Entries appear after this citizen’s next round of thinking.' : 'No entries were kept.') : 'No journal. Journals are written by the AI minds, which are off in this world (' + (mode === 'live' ? 'the live world is on scripted habits right now' : 'sandbox worlds always use scripted habits') + ').'}</p>`;
+  return h;
+}
+function renderMirror() {
+  const p = $('#p-mirror'), m = (S.mirror || []).slice();
+  const intro = `<div class="mq"><b>The Mirror</b><span class="muted">A few citizens (the leaders and some others) are each asked the same open question, separately, with only their own situation and journal as context. Their answers are written in their own voice by the AI minds, so they say as much about the model as about the citizen.</span></div>`;
+  if (!m.length) { p.innerHTML = intro + `<div class="empty">${(S.ai || {}).mode === 'model' ? 'The first round has not run yet.' : (mode === 'live' ? 'Rounds run when the AI minds are on.' : 'Mirror rounds only happen in the live world, where the AI minds can be on.')}</div>`; return; }
+  const rounds = {}; for (const e of m) (rounds[e.round] = rounds[e.round] || []).push(e);
+  const q = m[m.length - 1].q;
+  p.innerHTML = intro + `<div class="mq"><b>Question</b>“${esc(q)}”</div>` + Object.keys(rounds).sort((a, b) => b - a).map(r => {
+    const es = rounds[r];
+    return `<div class="rnd"><span>Round ${r} · year ${es[0].y}</span><span>${es.length} answers</span></div>` + es.map(e => { const c = BN.byId(e.id); return `<div class="ans ${/leader/.test(e.role) ? 'lead' : ''}"><div class="who2">${c ? who(c) : `<b>${esc(e.name)}</b>`}<span>${esc(e.role)}</span></div><p>${esc(e.a)}</p></div>`; }).join('');
+  }).join('');
+  bindWho(p);
+}
 const TASKS = { gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
 function renderCit() {
   const p = $('#p-cit'); const c = sel ? BN.byId(sel) : null;
@@ -434,6 +456,7 @@ function renderCit() {
     <p>${hh ? `<b>${esc(hh.name)}</b><br>` : ''}Partner: ${partner ? who(partner) : '<span class="muted">none</span>'}<br>Parents: ${parents.length ? parents.map(x => who(x)).join(' ') : `<span class="muted">${c.gen === 1 ? 'a founder' : 'not recorded'}</span>`}<br>Children: ${kids.length ? kids.map(x => who(x)).join(' ') : '<span class="muted">none</span>'}</p>
     <h3>Friends &amp; rivals</h3><div class="links">${friends.map(([o, v]) => who(o, ` <span class="muted">+${v.toFixed(2)}</span>`)).join('') || '<span class="muted">no close friends yet</span>'}</div>
     ${rivals.length ? `<div class="links" style="margin-top:6px">${rivals.map(([o, v]) => who(o, ` <span style="color:var(--bad)">${v.toFixed(2)}</span>`)).join('')}</div>` : ''}
+    ${journalHtml(c)}
     <h3>Mind</h3><p class="muted">${mind ? `Plans come from the AI model (${esc((S.ai || {}).model || '')}). Goal: <b>${esc(c.ai.goal || 'free')}</b>${c.ai.think ? `. Thinking: “${esc(c.ai.think)}”` : ''}` : 'Following their own habits (scripted rules shaped by their traits).'}</p>
     <h3>Recently said</h3>${c.said.slice().reverse().map(s => `<div class="said">“${esc(s.text)}”<small>${s.to && BN.byId(s.to) ? 'to ' + esc(BN.byId(s.to).name) + ' · ' : ''}${when(s.t)}</small></div>`).join('') || '<p class="muted">Nothing yet.</p>'}
   </div>`;

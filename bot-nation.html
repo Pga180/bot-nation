@@ -102,6 +102,19 @@ h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px
   .cards{grid-template-columns:repeat(2,1fr)}
   .chip{font-size:11px;padding:2px 7px}
 }
+
+.jr{background:linear-gradient(180deg,#221d12,#1b1810);border:1px solid #4a3f22;border-radius:12px;padding:9px 12px;margin:7px 0;font-family:Georgia,"Times New Roman",serif;font-size:14px;line-height:1.5;color:#efe3c4}
+.jr small{display:block;font-family:system-ui,sans-serif;color:#b8a77a;font-size:11px;margin-top:4px}
+.jr.old{opacity:.75}
+.legacy{border-left:3px solid #b56cf0;padding:4px 10px;margin:6px 0;color:#cbd3df;font-style:italic;font-size:13px}
+.mq{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.mq b{display:block;margin-bottom:2px}
+.ans{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:#181e29}
+.ans .who2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:12px;color:var(--mut)}
+.ans p{margin:0;font-size:14px;line-height:1.55;color:#e9edf3}
+.ans.lead{border-color:#6a5a1d}
+.rnd{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut)}
+@media (max-width:520px){#tabs button{font-size:12px;padding:10px 2px}}
 </style>
 </head>
 <body>
@@ -127,12 +140,13 @@ h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px
       <div id="toast" hidden></div>
     </section>
     <aside id="side">
-      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button></nav>
+      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button><button data-tab="mirror">Mirror</button></nav>
       <div id="panes">
         <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
         <div class="pane" id="p-census"></div>
         <div class="pane" id="p-nations"></div>
         <div class="pane" id="p-cit"><div class="empty">Tap a citizen on the map to see their life.</div></div>
+        <div class="pane" id="p-mirror"></div>
       </div>
     </aside>
   </main>
@@ -141,6 +155,7 @@ h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px
     <p>Seven founder bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits are a mix of both parents' traits, plus a small random change. Bots age, and they die of old age or hard times.</p>
     <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
     <p><b>Live world:</b> everyone sees the same world. A server advances it every 15 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
+    <p><b>Journals &amp; the Mirror:</b> when the AI minds are on, each citizen keeps a short private journal that carries forward from one round to the next, and you can read it on their profile. About once a day a few citizens (the leaders and some others) are each asked the same open question, and their answers are collected in the Mirror tab.</p>
     <p><b>Sandbox:</b> your own private world with speed controls, saved in this browser.</p>
     <p class="muted">Pinch or scroll to zoom, drag to pan, tap a bot to follow them.</p>
     <button class="btn" id="aboutClose">Got it</button></div></div>
@@ -270,14 +285,14 @@ function mixCol(a, b) { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.m
 /* ---------- creation ---------- */
 function newCit(o) {
   const c = { id: S.nid++, name: o.name, col: o.col, tr: o.tr, n: { e: r2(70 + R() * 30), f: r2(65 + R() * 35), s: r2(60 + R() * 40) }, born: o.born, gen: o.gen, p: o.p || [],
-    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null };
+    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null, jr: [] };
   S.cits.push(c); byId[c.id] = c; return c;
 }
 function create(seed, realAt) {
   seed = seed >>> 0;
   const { ter, res } = genTerrain(seed);
   S = { v: 1, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1,
-    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 } };
+    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
   fishAdj = null; curSeed = -1; byId = {}; rebuild();
   const names = FOUNDERS.slice(); for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
   for (let i = 0; i < 7; i++) {
@@ -563,6 +578,8 @@ function die(c, cause) {
   ev('death', `${c.name} ${cause} at ${Math.floor(ageOf(c))}.`, [c.id]);
   if (n && n.leader === c.id) { n.leader = 0; n.nextElection = S.t + 5; }
   c.rel = {}; c.said = [];
+  const last = c.jr && c.jr.length ? c.jr[c.jr.length - 1].text : '';
+  if (last) for (const kid of c.kids) { const k = byId[kid]; if (k && k.alive) k.legacy = { from: c.name, text: last.slice(0, 200) }; }
 }
 function births() {
   const pop = alive().length; if (pop >= CAP) return;
@@ -776,7 +793,10 @@ function snapshotHist() { const al = alive(); S.hist.push({ t: S.t, p: al.length
   if (S.hist.length > 300) S.hist = S.hist.filter((h, i) => i % 2 === 0 || i > S.hist.length - 40); }
 function prune() {
   const dead = S.cits.filter(c => !c.alive);
-  if (dead.length > 220) { const drop = new Set(dead.slice(0, dead.length - 200).map(c => c.id)); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
+  if (dead.length > 220) { const drop = new Set(dead.slice(0, dead.length - 200).map(c => c.id));
+    S.memorial = S.memorial || [];
+    for (const c of dead) if (drop.has(c.id) && c.jr && c.jr.length) { S.memorial.push({ name: c.name, gen: c.gen, born: yearOf(c.born), died: yearOf(c.died), cause: c.cause, jr: c.jr.slice(-2) }); }
+    if (S.memorial.length > 40) S.memorial.splice(0, S.memorial.length - 40); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
   for (const c of S.cits) if (c.alive) for (const k in c.rel) if (!byId[k] || !byId[k].alive) delete c.rel[k];
   for (const id in S.hh) { const h = S.hh[id]; h.kids = h.kids.filter(k => byId[k] && byId[k].alive); if (!h.members.length && !h.kids.length) { if (h.home && S.bld[h.home]) S.bld[h.home].gone = true; delete S.hh[id]; } }
   for (const id in S.bld) { const b = S.bld[id]; if (b.gone && S.t - b.at > YEAR * 3) delete S.bld[id]; if (!b.done && S.t - b.at > YEAR * 6 && b.type === 'home') delete S.bld[id]; }
@@ -810,6 +830,7 @@ function step() {
 function advance(state, n, hooks) { use(state); HK = hooks || {}; for (let i = 0; i < n; i++) step(); HK = {}; return state; }
 
 /* ---------- AI intents ---------- */
+const JR_KEEP = 5, JR_CHARS = 300;
 const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest'];
 function applyIntents(state, list, untilTicks, meta) {
   use(state);
@@ -820,10 +841,23 @@ function applyIntents(state, list, untilTicks, meta) {
     const laws = {}; if (a.laws && typeof a.laws === 'object') for (const k in a.laws) if (LAWS[k]) laws[k] = a.laws[k] > 0 ? 1 : -1;
     c.ai = { goal: GOALS.includes(a.goal) ? a.goal : '', talk: byId[a.talk] && a.talk !== c.id ? +a.talk : 0, say, reply: a.reply ? String(a.reply).slice(0, 70) : '',
       pair: byId[a.pair] && a.pair !== c.id ? +a.pair : 0, vote: byId[a.vote] ? +a.vote : 0, laws, propose: LAWS[a.propose] ? a.propose : '', until: S.t + untilTicks, think: a.think ? String(a.think).slice(0, 120) : '' };
+    const jl = (Array.isArray(a.journal) ? a.journal : a.journal ? [a.journal] : []).map(x => String(x).replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, JR_CHARS);
+    if (jl) { c.jr = c.jr || []; c.jr.push({ t: S.t, text: jl }); if (c.jr.length > JR_KEEP) c.jr.splice(0, c.jr.length - JR_KEEP); }
     applied++;
   }
   S.ai = Object.assign(S.ai || {}, meta || {}, { applied, at: S.t });
   return applied;
+}
+/* a citizen's last journal entries (oldest first), for prompts */
+function journalOf(state, id, n, chars) { use(state); const c = byId[id]; return c && c.jr ? c.jr.slice(-(n || JR_KEEP)).map(e => ({ y: yearOf(e.t), text: chars ? e.text.slice(0, chars) : e.text })) : []; }
+/* mirror-test answers: {y, t, id, name, role, q, a, round, model} */
+function recordMirror(state, entries, meta) {
+  use(state); state.mirror = state.mirror || [];
+  const round = ((state.mirror[state.mirror.length - 1] || {}).round || 0) + 1; let n = 0;
+  for (const e of entries || []) { const c = byId[e.id]; if (!c || !e.a) continue;
+    state.mirror.push({ y: yearOf(S.t), t: S.t, id: c.id, name: c.name, role: e.role || 'citizen', q: String(e.q || '').slice(0, 200), a: String(e.a).replace(/\s+/g, ' ').trim().slice(0, 900), round, model: (meta && meta.model) || '' }); n++; }
+  if (state.mirror.length > 60) state.mirror.splice(0, state.mirror.length - 60);
+  return n;
 }
 /* compact view of the world for the model */
 function brief(state) {
@@ -847,7 +881,7 @@ function summary(state) {
 
 const TICK_MS = 3000; // live worlds: one tick per 3 real seconds (a year is 12 minutes)
 const API = { TICK_MS, W, H, N, YEAR, SEASON, CAP, WATER, GRASS, FIELD, FOREST, STONE, SEASONS, LAWS, BTYPES, GOALS, TR,
-  create, advance, applyIntents, brief, summary, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
+  create, advance, applyIntents, brief, summary, journalOf, recordMirror, JR_KEEP, JR_CHARS, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
   byId: id => byId[id], members: n => members(n) };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BN = API;
 })(typeof self !== 'undefined' ? self : this);
@@ -1189,7 +1223,7 @@ function who(c, extra) { if (!c) return ''; return `<span class="who ${c.alive ?
 function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
 function renderPanels() {
   if (!S) return; dirtyPanels = false;
-  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit();
+  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror();
 }
 function updateHeader() {
   if (!S) return;
@@ -1215,6 +1249,7 @@ function renderCensus() {
     <h3>Population</h3><div class="chart"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#ffc914" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="0,100 ${pts} 300,100" fill="#ffc91422" stroke="none"/></svg><div class="muted" style="font-size:11px;display:flex;justify-content:space-between"><span>${when(t0)}</span><span>peak ${maxP}</span><span>now</span></div></div>
     <h3>Generations alive</h3><div class="bars">${Object.keys(gens).sort((a, b) => a - b).map(g => `<span>Generation ${g}</span><span class="b"><i style="width:${gens[g] / al.length * 100}%;background:#29b6f6"></i></span><span>${gens[g]}</span>`).join('')}</div>
     <h3>Family tree</h3><div class="tree">${familyTree()}</div>
+    ${(S.memorial || []).length ? '<h3>Remembered</h3>' + S.memorial.slice(-6).reverse().map(e => `<div class="jr old">${esc(e.jr[e.jr.length - 1].text)}<small>${esc(e.name)} · generation ${e.gen} · years ${e.born}–${e.died}</small></div>`).join('') : ''}
     <h3>Everyone alive</h3><div class="links">${al.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => who(c)).join('')}</div>`;
   p.innerHTML = html; bindWho(p);
 }
@@ -1266,6 +1301,27 @@ function renderNations() {
   }).join('') + (fallen.length ? `<h3>Fallen nations</h3><p class="muted">${fallen.map(n => esc(n.name)).join(', ')}</p>` : '');
   bindWho(p);
 }
+function journalHtml(c) {
+  const jr = (c.jr || []).slice().reverse();
+  const ai = S.ai || {}, on = ai.mode === 'model' && ai.model;
+  let h = `<h3>${c.alive ? 'Private journal' : 'Archived journal'}</h3>`;
+  if (c.legacy && c.alive) h += `<div class="legacy">A line left by ${esc(c.legacy.from)}: “${esc(c.legacy.text)}”</div>`;
+  if (jr.length) h += jr.map((e, i) => `<div class="jr ${i ? 'old' : ''}">${esc(e.text)}<small>${when(e.t)}</small></div>`).join('');
+  else h += `<p class="muted">${on ? (c.alive ? 'Nothing written yet. Entries appear after this citizen’s next round of thinking.' : 'No entries were kept.') : 'No journal. Journals are written by the AI minds, which are off in this world (' + (mode === 'live' ? 'the live world is on scripted habits right now' : 'sandbox worlds always use scripted habits') + ').'}</p>`;
+  return h;
+}
+function renderMirror() {
+  const p = $('#p-mirror'), m = (S.mirror || []).slice();
+  const intro = `<div class="mq"><b>The Mirror</b><span class="muted">A few citizens (the leaders and some others) are each asked the same open question, separately, with only their own situation and journal as context. Their answers are written in their own voice by the AI minds, so they say as much about the model as about the citizen.</span></div>`;
+  if (!m.length) { p.innerHTML = intro + `<div class="empty">${(S.ai || {}).mode === 'model' ? 'The first round has not run yet.' : (mode === 'live' ? 'Rounds run when the AI minds are on.' : 'Mirror rounds only happen in the live world, where the AI minds can be on.')}</div>`; return; }
+  const rounds = {}; for (const e of m) (rounds[e.round] = rounds[e.round] || []).push(e);
+  const q = m[m.length - 1].q;
+  p.innerHTML = intro + `<div class="mq"><b>Question</b>“${esc(q)}”</div>` + Object.keys(rounds).sort((a, b) => b - a).map(r => {
+    const es = rounds[r];
+    return `<div class="rnd"><span>Round ${r} · year ${es[0].y}</span><span>${es.length} answers</span></div>` + es.map(e => { const c = BN.byId(e.id); return `<div class="ans ${/leader/.test(e.role) ? 'lead' : ''}"><div class="who2">${c ? who(c) : `<b>${esc(e.name)}</b>`}<span>${esc(e.role)}</span></div><p>${esc(e.a)}</p></div>`; }).join('');
+  }).join('');
+  bindWho(p);
+}
 const TASKS = { gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
 function renderCit() {
   const p = $('#p-cit'); const c = sel ? BN.byId(sel) : null;
@@ -1288,6 +1344,7 @@ function renderCit() {
     <p>${hh ? `<b>${esc(hh.name)}</b><br>` : ''}Partner: ${partner ? who(partner) : '<span class="muted">none</span>'}<br>Parents: ${parents.length ? parents.map(x => who(x)).join(' ') : `<span class="muted">${c.gen === 1 ? 'a founder' : 'not recorded'}</span>`}<br>Children: ${kids.length ? kids.map(x => who(x)).join(' ') : '<span class="muted">none</span>'}</p>
     <h3>Friends &amp; rivals</h3><div class="links">${friends.map(([o, v]) => who(o, ` <span class="muted">+${v.toFixed(2)}</span>`)).join('') || '<span class="muted">no close friends yet</span>'}</div>
     ${rivals.length ? `<div class="links" style="margin-top:6px">${rivals.map(([o, v]) => who(o, ` <span style="color:var(--bad)">${v.toFixed(2)}</span>`)).join('')}</div>` : ''}
+    ${journalHtml(c)}
     <h3>Mind</h3><p class="muted">${mind ? `Plans come from the AI model (${esc((S.ai || {}).model || '')}). Goal: <b>${esc(c.ai.goal || 'free')}</b>${c.ai.think ? `. Thinking: “${esc(c.ai.think)}”` : ''}` : 'Following their own habits (scripted rules shaped by their traits).'}</p>
     <h3>Recently said</h3>${c.said.slice().reverse().map(s => `<div class="said">“${esc(s.text)}”<small>${s.to && BN.byId(s.to) ? 'to ' + esc(BN.byId(s.to).name) + ' · ' : ''}${when(s.t)}</small></div>`).join('') || '<p class="muted">Nothing yet.</p>'}
   </div>`;

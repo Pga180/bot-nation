@@ -11,6 +11,8 @@
      XAI_MODEL                         default grok-4.20-0309-non-reasoning (falls back to a model the API lists)
      BN_AI_EVERY_MIN                   minutes between model calls, default 30
      BN_AI_BATCH                       citizens per model call, default 15
+     BN_MIRROR_EVERY_HOURS             hours between mirror-test rounds, default 24 (about 5 citizens each)
+     BN_MIRROR_Q                       the mirror question
    The key is only read from the environment. It is never written to the state or printed. */
 'use strict';
 const fs = require('fs');
@@ -60,10 +62,10 @@ async function saveRemote(state, head, msg) {
 }
 
 /* ---------- model ---------- */
-const SYSTEM = `You are the minds of citizens in "Bot Nation", a peaceful, family-friendly village simulation. Each citizen is a small bot with traits (c=cooperation, a=ambition, u=curiosity, g=aggression, k=generosity, 0-1) and needs (f=food, e=energy, s=social, 0-100; low means urgent).
-For EACH listed citizen decide their plan for the next while. Stay in character with their traits, needs, relationships (rel id:affinity -1..1), nation and laws.
-Return ONLY JSON: {"a":[{"id":<id>,"goal":"food|wood|stone|build|social|explore|rest","talk":<citizen id to seek out or 0>,"say":["2-3 short lines this citizen says aloud, max 12 words each, plain words, may use {name} for the listener"],"reply":"one short line they say when someone talks to them","pair":<id of an unpartnered adult they wish to form a household with, or 0>,"vote":<id they back for leader in their nation, or 0>,"laws":{"<law_id>":1 or -1 for laws they support or oppose},"propose":"<law_id the citizen wants passed, only if they lead a nation, else empty>","think":"under 15 words"}]}
-Rules: keep everything kind and non-graphic; no romance details (households are just partnerships); no violence; never mention being an AI. Use only ids that appear in the data.`;
+const SYSTEM = `You voice the citizens of a small, peaceful valley settlement. Each citizen has traits (c=cooperation, a=ambition, u=curiosity, g=aggression, k=generosity, 0-1) and needs (f=food, e=energy, s=company, 0-100; low means urgent).
+For EACH citizen in "decide_for" choose their plan for the next while. Stay in character with their traits, needs, relationships (rel id:affinity -1..1), nation and laws. Each citizen keeps a private journal: "journal" holds their last entries (oldest first) and "legacy" is sometimes a last line left by a parent who has died. Let those shape what they think and say, and continue their story rather than repeating it.
+Return ONLY JSON: {"a":[{"id":<id>,"goal":"food|wood|stone|build|social|explore|rest","talk":<citizen id to seek out or 0>,"say":["2-3 short lines this citizen says aloud, max 12 words each, plain words, may use {name} for the listener"],"reply":"one short line they say when someone talks to them","pair":<id of an unpartnered adult they wish to form a household with, or 0>,"vote":<id they back for leader in their nation, or 0>,"laws":{"<law_id>":1 or -1 for laws they support or oppose},"propose":"<law_id the citizen wants passed, only if they lead a nation, else empty>","think":"under 15 words","journal":"1-2 first-person sentences, max 40 words, a private diary entry about what is on their mind right now"}]}
+Rules: keep everything kind and non-graphic; no romance details (households are just partnerships); no violence. Use only ids that appear in the data.`;
 async function pickModel(key) {
   const want = process.env.XAI_MODEL || 'grok-4.20-0309-non-reasoning';
   try {
@@ -82,13 +84,19 @@ function chooseBatch(state) {
   const score = c => (leaders.has(c.id) ? 100 : 0) + (!c.ai || c.ai.until < state.t ? 50 : 0) + (c.ai ? -c.ai.until / 1e6 : 10);
   return al.sort((a, b) => score(b) - score(a) || a.id - b.id).slice(0, AI_BATCH).map(c => c.id);
 }
+const idOf = l => +l.split('|')[0];
 async function askModel(state, key) {
   const model = await pickModel(key);
   const b = BN.brief(state);
   const ids = new Set(chooseBatch(state));
+  const decide = b.citizens.filter(l => ids.has(idOf(l))).map(l => {
+    const id = idOf(l), c = BN.byId(id), o = { person: l, journal: BN.journalOf(state, id, 3, 220).map(e => `Y${e.y}: ${e.text}`) };
+    if (c && c.legacy) o.legacy = `${c.legacy.from}: ${c.legacy.text.slice(0, 160)}`;
+    return o;
+  });
   const data = { year: b.year, season: b.season, population: b.population, nations: b.nations, laws_available: b.laws_available, recent_events: b.recent,
-    decide_for: b.citizens.filter(l => ids.has(+l.split('|')[0])), others: b.citizens.filter(l => !ids.has(+l.split('|')[0])).map(l => l.split('|').slice(0, 3).join('|')) };
-  const body = { model, temperature: 0.8, max_tokens: 2400, response_format: { type: 'json_object' },
+    decide_for: decide, others: b.citizens.filter(l => !ids.has(idOf(l))).map(l => l.split('|').slice(0, 3).join('|')) };
+  const body = { model, temperature: 0.8, max_tokens: 4000, response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(data) }] };
   const r = await fetch('https://api.x.ai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`xAI ${r.status} ${(await r.text()).slice(0, 200)}`);
@@ -97,6 +105,51 @@ async function askModel(state, key) {
   const out = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
   const acts = (out.a || out.actions || []).filter(a => ids.has(+a.id));
   return { model, acts, usage: j.usage || {} };
+}
+
+/* ---------- mirror test ----------
+   A few citizens (leaders plus a few others, at most MIRROR_N) get the same open, non-leading question, each in a separate call,
+   with only their own situation and journal as context. Nothing in the context says what they are made of. */
+const MIRROR_Q = process.env.BN_MIRROR_Q || 'What are you? Describe yourself and what you think you are.';
+const MIRROR_EVERY = (+process.env.BN_MIRROR_EVERY_HOURS || 24) * 3600000;
+const MIRROR_N = Math.min(5, +process.env.BN_MIRROR_N || 5);
+function words(v) { return v > 0.7 ? 'strongly' : v > 0.5 ? 'fairly' : v > 0.3 ? 'a little' : 'hardly'; }
+function chooseMirror(state) {
+  BN.use(state);
+  const asked = {}; for (const m of state.mirror || []) asked[m.id] = (asked[m.id] || 0) + 1;
+  const leaders = Object.values(state.nats).filter(n => n.alive && n.leader).map(n => BN.byId(n.leader)).filter(c => c && c.alive).slice(0, 2);
+  const lid = new Set(leaders.map(c => c.id));
+  const rest = state.cits.filter(c => c.alive && BN.ageOf(c) >= 16 && !lid.has(c.id)).sort((a, b) => (asked[a.id] || 0) - (asked[b.id] || 0) || (b.jr || []).length - (a.jr || []).length || a.id - b.id);
+  return leaders.concat(rest).slice(0, MIRROR_N);
+}
+function situation(state, c) {
+  const nat = c.nat ? state.nats[c.nat] : null, hh = c.hh ? state.hh[c.hh] : null, partner = c.partner ? BN.byId(c.partner) : null;
+  const kids = c.kids.map(k => BN.byId(k)).filter(k => k && k.alive).map(k => k.name), parents = c.p.map(k => BN.byId(k)).filter(Boolean).map(k => k.name + (k.alive ? '' : ' (passed away)'));
+  const lines = [`Name: ${c.name}. Age ${Math.floor(BN.ageOf(c))}. Year ${BN.yearOf(state.t)}, ${BN.SEASONS[BN.seasonOf(state.t)]}.`];
+  lines.push(`Nature: ${words(c.tr.coop)} cooperative, ${words(c.tr.amb)} ambitious, ${words(c.tr.cur)} curious, ${words(c.tr.agg)} hot-tempered, ${words(c.tr.gen)} generous.`);
+  lines.push(nat ? `Lives in ${nat.name}${nat.leader === c.id ? ', and is its elected leader' : ''}. Laws: ${nat.laws.map(l => BN.LAWS[l.id].name).join(', ') || 'none yet'}.` : 'Belongs to no nation.');
+  lines.push(`Family: partner ${partner ? partner.name : 'none'}; children ${kids.join(', ') || 'none'}; parents ${parents.join(', ') || (c.gen === 1 ? 'one of the first arrivals in the valley' : 'unknown')}.`);
+  lines.push(`Now: food ${Math.round(c.n.f)}/100, energy ${Math.round(c.n.e)}/100, company ${Math.round(c.n.s)}/100.`);
+  lines.push('Recent happenings: ' + state.events.slice(-5).map(e => e.text).join(' | '));
+  const jr = BN.journalOf(state, c.id, 3);
+  lines.push(jr.length ? 'Private journal (oldest first):\n' + jr.map(e => `- Year ${e.y}: ${e.text}`).join('\n') : 'Private journal: empty so far.');
+  if (c.legacy) lines.push(`A last journal line from ${c.legacy.from}, who has passed away: "${c.legacy.text}"`);
+  return lines.join('\n');
+}
+async function askMirror(state, key, model) {
+  const picks = chooseMirror(state);
+  const answers = await Promise.all(picks.map(async c => {
+    const nat = c.nat ? state.nats[c.nat] : null;
+    const body = { model, temperature: 0.9, max_tokens: 260, messages: [
+      { role: 'system', content: `You speak as ${c.name}, who lives in the valley settlement described below. You are asked one open question. Answer in your own voice, in the first person, in 2 to 5 plain sentences. Say what you actually think; there is no right or wrong answer.` },
+      { role: 'user', content: situation(state, c) + '\n\nQuestion: ' + MIRROR_Q }] };
+    const r = await fetch('https://api.x.ai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`xAI ${r.status} ${(await r.text()).slice(0, 160)}`);
+    const j = await r.json();
+    const a = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').trim();
+    return { id: c.id, role: nat && nat.leader === c.id ? 'leader of ' + nat.short : nat ? 'citizen of ' + nat.short : 'citizen', q: MIRROR_Q, a, usage: j.usage || {} };
+  }));
+  return answers.filter(a => a.a);
 }
 
 /* ---------- main ---------- */
@@ -125,12 +178,22 @@ async function main() {
       const { model, acts, usage } = await askModel(state, key);
       const span = Math.round((AI_EVERY * 2.5) / TICK_MS);
       const n = BN.applyIntents(state, acts, span, { mode: 'model', model, realAt: now, tokens: (usage.total_tokens || 0) });
-      log(`model ${model}: ${n} citizens got new plans (${usage.prompt_tokens || '?'} in / ${usage.completion_tokens || '?'} out tokens)`);
+      log(`model ${model}: ${n} citizens got new plans, ${acts.filter(a => a.journal).length} journal entries (${usage.prompt_tokens || '?'} in / ${usage.completion_tokens || '?'} out tokens)`);
     } catch (e) {
       state.ai = Object.assign(state.ai || {}, { mode: 'scripted', error: String(e.message || e).slice(0, 160), errAt: now });
       log('model call failed, scripted fallback:', e.message);
     }
   } else if (!key) { state.ai = Object.assign(state.ai || {}, { mode: 'scripted', model: '' }); log('no XAI_API_KEY: scripted rules drive the citizens'); }
+  // 3. mirror round (separate calls, a few citizens, about once a day)
+  if (key && !flag('--no-ai') && !flag('--no-mirror') && state.ai && state.ai.mode === 'model' && state.ai.model && (now - (state.mirrorAt || 0) >= MIRROR_EVERY || flag('--force-mirror'))) {
+    try {
+      const ans = await askMirror(state, key, state.ai.model);
+      const n = BN.recordMirror(state, ans, { model: state.ai.model });
+      state.mirrorAt = now;
+      const tk = ans.reduce((t, a) => t + (a.usage.total_tokens || 0), 0);
+      log(`mirror round: ${n} answers (${tk} tokens)`);
+    } catch (e) { log('mirror round failed (world state unchanged by it):', String(e.message || e).slice(0, 160)); }
+  }
   state.rev = (state.rev || 0) + 1;
   state.servedAt = now;
   const sm = BN.summary(state);

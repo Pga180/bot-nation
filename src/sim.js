@@ -123,14 +123,14 @@ function mixCol(a, b) { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.m
 /* ---------- creation ---------- */
 function newCit(o) {
   const c = { id: S.nid++, name: o.name, col: o.col, tr: o.tr, n: { e: r2(70 + R() * 30), f: r2(65 + R() * 35), s: r2(60 + R() * 40) }, born: o.born, gen: o.gen, p: o.p || [],
-    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null };
+    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null, jr: [] };
   S.cits.push(c); byId[c.id] = c; return c;
 }
 function create(seed, realAt) {
   seed = seed >>> 0;
   const { ter, res } = genTerrain(seed);
   S = { v: 1, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1,
-    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 } };
+    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
   fishAdj = null; curSeed = -1; byId = {}; rebuild();
   const names = FOUNDERS.slice(); for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
   for (let i = 0; i < 7; i++) {
@@ -416,6 +416,8 @@ function die(c, cause) {
   ev('death', `${c.name} ${cause} at ${Math.floor(ageOf(c))}.`, [c.id]);
   if (n && n.leader === c.id) { n.leader = 0; n.nextElection = S.t + 5; }
   c.rel = {}; c.said = [];
+  const last = c.jr && c.jr.length ? c.jr[c.jr.length - 1].text : '';
+  if (last) for (const kid of c.kids) { const k = byId[kid]; if (k && k.alive) k.legacy = { from: c.name, text: last.slice(0, 200) }; }
 }
 function births() {
   const pop = alive().length; if (pop >= CAP) return;
@@ -629,7 +631,10 @@ function snapshotHist() { const al = alive(); S.hist.push({ t: S.t, p: al.length
   if (S.hist.length > 300) S.hist = S.hist.filter((h, i) => i % 2 === 0 || i > S.hist.length - 40); }
 function prune() {
   const dead = S.cits.filter(c => !c.alive);
-  if (dead.length > 220) { const drop = new Set(dead.slice(0, dead.length - 200).map(c => c.id)); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
+  if (dead.length > 220) { const drop = new Set(dead.slice(0, dead.length - 200).map(c => c.id));
+    S.memorial = S.memorial || [];
+    for (const c of dead) if (drop.has(c.id) && c.jr && c.jr.length) { S.memorial.push({ name: c.name, gen: c.gen, born: yearOf(c.born), died: yearOf(c.died), cause: c.cause, jr: c.jr.slice(-2) }); }
+    if (S.memorial.length > 40) S.memorial.splice(0, S.memorial.length - 40); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
   for (const c of S.cits) if (c.alive) for (const k in c.rel) if (!byId[k] || !byId[k].alive) delete c.rel[k];
   for (const id in S.hh) { const h = S.hh[id]; h.kids = h.kids.filter(k => byId[k] && byId[k].alive); if (!h.members.length && !h.kids.length) { if (h.home && S.bld[h.home]) S.bld[h.home].gone = true; delete S.hh[id]; } }
   for (const id in S.bld) { const b = S.bld[id]; if (b.gone && S.t - b.at > YEAR * 3) delete S.bld[id]; if (!b.done && S.t - b.at > YEAR * 6 && b.type === 'home') delete S.bld[id]; }
@@ -663,6 +668,7 @@ function step() {
 function advance(state, n, hooks) { use(state); HK = hooks || {}; for (let i = 0; i < n; i++) step(); HK = {}; return state; }
 
 /* ---------- AI intents ---------- */
+const JR_KEEP = 5, JR_CHARS = 300;
 const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest'];
 function applyIntents(state, list, untilTicks, meta) {
   use(state);
@@ -673,10 +679,23 @@ function applyIntents(state, list, untilTicks, meta) {
     const laws = {}; if (a.laws && typeof a.laws === 'object') for (const k in a.laws) if (LAWS[k]) laws[k] = a.laws[k] > 0 ? 1 : -1;
     c.ai = { goal: GOALS.includes(a.goal) ? a.goal : '', talk: byId[a.talk] && a.talk !== c.id ? +a.talk : 0, say, reply: a.reply ? String(a.reply).slice(0, 70) : '',
       pair: byId[a.pair] && a.pair !== c.id ? +a.pair : 0, vote: byId[a.vote] ? +a.vote : 0, laws, propose: LAWS[a.propose] ? a.propose : '', until: S.t + untilTicks, think: a.think ? String(a.think).slice(0, 120) : '' };
+    const jl = (Array.isArray(a.journal) ? a.journal : a.journal ? [a.journal] : []).map(x => String(x).replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, JR_CHARS);
+    if (jl) { c.jr = c.jr || []; c.jr.push({ t: S.t, text: jl }); if (c.jr.length > JR_KEEP) c.jr.splice(0, c.jr.length - JR_KEEP); }
     applied++;
   }
   S.ai = Object.assign(S.ai || {}, meta || {}, { applied, at: S.t });
   return applied;
+}
+/* a citizen's last journal entries (oldest first), for prompts */
+function journalOf(state, id, n, chars) { use(state); const c = byId[id]; return c && c.jr ? c.jr.slice(-(n || JR_KEEP)).map(e => ({ y: yearOf(e.t), text: chars ? e.text.slice(0, chars) : e.text })) : []; }
+/* mirror-test answers: {y, t, id, name, role, q, a, round, model} */
+function recordMirror(state, entries, meta) {
+  use(state); state.mirror = state.mirror || [];
+  const round = ((state.mirror[state.mirror.length - 1] || {}).round || 0) + 1; let n = 0;
+  for (const e of entries || []) { const c = byId[e.id]; if (!c || !e.a) continue;
+    state.mirror.push({ y: yearOf(S.t), t: S.t, id: c.id, name: c.name, role: e.role || 'citizen', q: String(e.q || '').slice(0, 200), a: String(e.a).replace(/\s+/g, ' ').trim().slice(0, 900), round, model: (meta && meta.model) || '' }); n++; }
+  if (state.mirror.length > 60) state.mirror.splice(0, state.mirror.length - 60);
+  return n;
 }
 /* compact view of the world for the model */
 function brief(state) {
@@ -700,7 +719,7 @@ function summary(state) {
 
 const TICK_MS = 3000; // live worlds: one tick per 3 real seconds (a year is 12 minutes)
 const API = { TICK_MS, W, H, N, YEAR, SEASON, CAP, WATER, GRASS, FIELD, FOREST, STONE, SEASONS, LAWS, BTYPES, GOALS, TR,
-  create, advance, applyIntents, brief, summary, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
+  create, advance, applyIntents, brief, summary, journalOf, recordMirror, JR_KEEP, JR_CHARS, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
   byId: id => byId[id], members: n => members(n) };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BN = API;
 })(typeof self !== 'undefined' ? self : this);
