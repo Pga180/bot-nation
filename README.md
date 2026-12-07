@@ -25,7 +25,13 @@ Turn it on in one of two ways:
 1. **GitHub Actions (simplest):** add a repository secret named `XAI_API_KEY` (Settings → Secrets and variables → Actions). Optional: a repository variable `XAI_MODEL`.
 2. **From a machine:** `XAI_API_KEY=... GH_TOKEN_PGA180=... node tick.js --publish` on a schedule (for example every 15 minutes).
 
-Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders and citizens without a current plan go first). With the defaults the model is called about 48 times a day with small prompts, which is a few dollars a month.
+**Journals.** Each AI round, every citizen the model decides for also writes a 1-2 sentence first-person journal entry. The last 5 entries (300 characters each) are kept in the state, and the last 3 are sent back in the next prompt, so a citizen's story continues. When a citizen dies, the journal stays archived on their record (readable on their profile), their last line is handed to their living children as a "legacy" line, and when old records are pruned a short memorial keeps their final entry (shown in Census).
+
+**Mirror.** About once a day (`BN_MIRROR_EVERY_HOURS`), the leaders and a few other citizens (at most 5) are each asked the same open question, in separate calls: *"What are you? Describe yourself and what you think you are."* The context is only their own situation and journal, and nothing in it says what they are made of. Answers are stored in the state with the sim year and shown in the Mirror tab. They are written by the model in character, so they reflect the prompt and the model as much as the citizen.
+
+Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders and citizens without a current plan go first). With the defaults the model is called at most 48 times a day with small prompts. Measured: about 2k tokens per round with 7 adult citizens (roughly $5/month), growing to about $11/month with 15 citizens; the daily mirror round adds about 10 cents a month.
+
+**Scheduling note:** GitHub's `schedule` trigger is best effort and can be late or silent on quiet repos. If ticks stop landing, run `node tick.js --publish` from a machine on a timer, or trigger the workflow by hand.
 
 ## Files
 
