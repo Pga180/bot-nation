@@ -251,7 +251,7 @@ function draw(now) {
   if (cam.z * T >= 30 || sel) { ctx.font = '600 5.5px system-ui'; ctx.textAlign = 'center'; for (const c of al) { if (!(cam.z * T >= 30 || c.id === sel)) continue; const [sx, sy] = pos[c.id]; ctx.fillStyle = '#000a'; ctx.fillText(c.name, sx + 0.4, sy + 11.4); ctx.fillStyle = '#fff'; ctx.fillText(c.name, sx, sy + 11); } }
   // bubbles (screen space so they stay readable)
   ctx.setTransform(d, 0, 0, d, 0, 0);
-  const life = mode === 'live' ? 7000 : Math.max(1800, 6000 / Math.sqrt(Math.max(1, speed)));
+  const life = mode === 'live' ? 15000 : Math.max(1800, 6000 / Math.sqrt(Math.max(1, speed)));
   bubbles = bubbles.filter(b => now - b.at < life);
   const latest = {}; for (const b of bubbles) latest[b.id] = b;
   const show = Object.values(latest).filter(b => pos[b.id]).sort((a, b) => (b.id === sel) - (a.id === sel) || b.at - a.at).slice(0, 7);
