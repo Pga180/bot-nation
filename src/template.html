@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11151c">
+<meta name="description" content="Bot Nation: seven little bots live, raise families and build nations, live.">
+<title>Bot Nation</title>
+<!--PWA-->
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand"><svg viewBox="0 0 32 32" class="logo"><rect x="6" y="9" width="20" height="17" rx="6" fill="#ffc914"/><circle cx="12.5" cy="17" r="2.4" fill="#11151c"/><circle cx="19.5" cy="17" r="2.4" fill="#11151c"/><path d="M16 9V4" stroke="#ffc914" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="3.5" r="2.2" fill="#e4572e"/></svg><div><b>Bot Nation</b><small id="worldName">loading…</small></div></div>
+    <div class="clock"><span id="when">Year 1 · Spring</span><span class="chips"><span id="popChip" class="chip">👥 7</span><span id="natChip" class="chip">🏛 0</span><span id="mindChip" class="chip mind" title="What drives the citizens' decisions">🧠 scripted</span></span></div>
+    <div class="ctrls">
+      <span id="liveBox" class="live"><i></i><span id="liveTxt">LIVE</span></span>
+      <span id="speedBox" class="seg" hidden><button data-sp="0" title="Pause">⏸</button><button data-sp="1">1×</button><button data-sp="5">5×</button><button data-sp="20">20×</button></span>
+      <button id="modeBtn" class="btn ghost" title="Switch between the shared live world and your own private sandbox">Sandbox</button>
+      <button id="newBtn" class="btn" hidden title="Start a brand new private world">New world</button>
+      <button id="infoBtn" class="btn ghost round" title="How it works">?</button>
+    </div>
+  </header>
+  <main>
+    <section id="mapWrap">
+      <canvas id="map"></canvas>
+      <div class="mapUI">
+        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button>
+      </div>
+      <div id="legend"><span><i style="background:#3b7dd8"></i>Water</span><span><i style="background:#2f7d43"></i>Forest</span><span><i style="background:#d9c35a"></i>Fields</span><span><i style="background:#8f9488"></i>Stone hills</span></div>
+      <div id="toast" hidden></div>
+    </section>
+    <aside id="side">
+      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button></nav>
+      <div id="panes">
+        <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
+        <div class="pane" id="p-census"></div>
+        <div class="pane" id="p-nations"></div>
+        <div class="pane" id="p-cit"><div class="empty">Tap a citizen on the map to see their life.</div></div>
+      </div>
+    </aside>
+  </main>
+  <div id="overlay" hidden><div class="card"><h2 id="ovTitle">Catching up…</h2><div class="bar"><i id="ovBar"></i></div><p id="ovText"></p><button id="ovBtn" class="btn" hidden>Watch</button></div></div>
+  <div id="about" hidden><div class="card"><h2>How Bot Nation works</h2>
+    <p>Seven founder bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits are a mix of both parents' traits, plus a small random change. Bots age, and they die of old age or hard times.</p>
+    <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
+    <p><b>Live world:</b> everyone sees the same world. A server advances it every 15 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
+    <p><b>Sandbox:</b> your own private world with speed controls, saved in this browser.</p>
+    <p class="muted">Pinch or scroll to zoom, drag to pan, tap a bot to follow them.</p>
+    <button class="btn" id="aboutClose">Got it</button></div></div>
+</div>
+<script>/*SIM*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

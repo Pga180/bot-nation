@@ -1,0 +1,1324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11151c">
+<meta name="description" content="Bot Nation: seven little bots live, raise families and build nations, live.">
+<title>Bot Nation</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{--bg:#0f1319;--panel:#161b24;--panel2:#1c2330;--line:#283141;--txt:#e9edf3;--mut:#93a0b4;--acc:#ffc914;--acc2:#29b6f6;--good:#5bd08a;--bad:#ff6b6b;--r:14px;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#app{display:flex;flex-direction:column;height:100dvh;height:100vh;height:100dvh}
+header#top{display:flex;align-items:center;gap:14px;padding:8px 14px;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(180deg,#151a23,#11151c);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}.brand .logo{width:32px;height:32px;flex:none}
+.brand b{display:block;font-size:16px;letter-spacing:.2px}.brand small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.clock{display:flex;align-items:center;gap:10px;flex:1;min-width:0;flex-wrap:wrap}
+#when{font-weight:600;white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;white-space:nowrap}
+.chip.mind.on{border-color:#7c5cff;background:#241d45}
+.ctrls{display:flex;align-items:center;gap:8px;margin-left:auto}
+.btn{background:var(--acc);color:#16120a;border:0;border-radius:10px;padding:7px 12px;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+.btn.round{width:34px;height:34px;padding:0;border-radius:50%;display:inline-grid;place-items:center}
+.btn:active{transform:translateY(1px)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:none;border:0;padding:6px 10px;cursor:pointer;color:var(--mut)}.seg button.on{background:var(--acc);color:#16120a;font-weight:700}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.6px;color:#ffb4b4;background:#2a1517;border:1px solid #5a2a2e;padding:4px 9px;border-radius:99px}
+.live i{width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 0 #ff4d4d88;animation:pulse 1.6s infinite}
+.live.off{color:var(--mut);background:var(--panel2);border-color:var(--line)}.live.off i{background:var(--mut);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #ff4d4d88}70%{box-shadow:0 0 0 8px #ff4d4d00}100%{box-shadow:0 0 0 0 #ff4d4d00}}
+main{flex:1;display:flex;min-height:0}
+#mapWrap{position:relative;flex:1;min-width:0;background:#0b0e13;overflow:hidden;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#map.drag{cursor:grabbing}
+.mapUI{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.mapUI .btn{background:#161b24e6;color:var(--txt);border:1px solid var(--line);font-size:18px}
+#legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;background:#11151cd9;border:1px solid var(--line);padding:5px 10px;border-radius:10px;font-size:11px;color:var(--mut)}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#1c2330f2;border:1px solid var(--line);padding:7px 14px;border-radius:99px;font-size:13px;box-shadow:0 6px 24px #0008;max-width:90%;text-align:center}
+aside#side{width:380px;flex:none;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0}
+#tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px}
+#tabs button{flex:1;background:none;border:0;padding:11px 4px;color:var(--mut);cursor:pointer;font-weight:600;border-bottom:2px solid transparent}
+#tabs button.on{color:var(--txt);border-bottom-color:var(--acc)}
+#panes{flex:1;min-height:0;position:relative}
+.pane{position:absolute;inset:0;overflow:auto;padding:12px 14px 24px;display:none}.pane.on{display:block}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:-12px;background:var(--panel);padding:6px 0;z-index:1}
+.filters button{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:12px;cursor:pointer;color:var(--mut)}.filters button.on{background:var(--txt);color:#11151c;border-color:var(--txt)}
+#chron{list-style:none;margin:0;padding:0}
+#chron li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #222a37;cursor:pointer}
+#chron li .ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--panel2);font-size:15px}
+#chron li .tx{min-width:0}#chron li .tm{color:var(--mut);font-size:11px}
+#chron li.new{animation:fadein .6s}
+@keyframes fadein{from{background:#ffc91422}to{background:transparent}}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stat b{display:block;font-size:20px}.stat span{color:var(--mut);font-size:11px}
+h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut)}
+.chart{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px}
+.chart svg{width:100%;height:110px;display:block}
+.tree{font-size:13px}.tree ul{list-style:none;margin:0;padding-left:16px;border-left:1px dashed #344055}.tree>ul{padding-left:0;border:0}
+.tree li{padding:2px 0}.who{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:1px 4px}.who:hover{background:var(--panel2)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;border:1px solid #0006}
+.dead{opacity:.5}.dead .nm::after{content:" ✝"}
+.pair{color:var(--mut);font-size:12px}
+.nat{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.nat .hd{display:flex;gap:12px;align-items:center}.nat .hd svg{width:66px;height:44px;border-radius:5px;flex:none;box-shadow:0 2px 8px #0007}
+.nat .hd b{font-size:15px;display:block}.nat .hd small{color:var(--mut)}
+.law{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #2a3343;font-size:13px}.law small{color:var(--mut)}
+.tally{font-variant-numeric:tabular-nums;color:var(--good);white-space:nowrap;font-size:12px}
+.tag{font-size:11px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);margin-right:4px;display:inline-block;margin-top:4px}
+.tag.allied{color:var(--good);border-color:#2d6a48}.tag.rivals{color:var(--bad);border-color:#6a2d2d}
+.prof .hd{display:flex;gap:12px;align-items:center}.prof canvas{width:64px;height:64px;flex:none}
+.prof h2{margin:0;font-size:20px}.prof .sub{color:var(--mut);font-size:13px}
+.bars{display:grid;grid-template-columns:96px 1fr 34px;gap:5px 8px;align-items:center;font-size:12px}
+.bars .b{height:8px;background:#0d1117;border-radius:99px;overflow:hidden}.bars .b i{display:block;height:100%;border-radius:99px}
+.said{background:var(--panel2);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:7px 10px;margin:6px 0;font-size:13px}
+.said small{display:block;color:var(--mut);font-size:11px}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.follow{margin-top:8px}
+.muted{color:var(--mut)}
+#overlay,#about{position:fixed;inset:0;background:#05070acc;display:grid;place-items:center;z-index:20;padding:16px;backdrop-filter:blur(3px)}
+#overlay[hidden],#about[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px;max-width:520px;width:100%;box-shadow:0 20px 60px #000a}
+.card h2{margin:0 0 12px}.card p{color:#cbd3df}
+.bar{height:8px;background:#0d1117;border-radius:99px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+@media (max-width:900px){
+  main{flex-direction:column}
+  #mapWrap{flex:none;height:52vh;height:52dvh}
+  aside#side{width:auto;flex:1;border-left:0;border-top:1px solid var(--line)}
+  header#top{gap:8px;padding:7px 10px}
+  .clock{order:3;flex-basis:100%}
+  #legend{display:none}
+}
+@media (max-width:520px){
+  .ctrls{order:2;flex-basis:100%;margin-left:0;justify-content:flex-start;flex-wrap:nowrap}
+  .ctrls #modeBtn{margin-left:auto}
+  .brand small{max-width:70vw}.btn{padding:6px 10px;white-space:nowrap}.seg button{padding:5px 8px}
+  .clock{gap:6px}#when{font-size:13px}
+  #mapWrap{height:46vh;height:46dvh}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .chip{font-size:11px;padding:2px 7px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand"><svg viewBox="0 0 32 32" class="logo"><rect x="6" y="9" width="20" height="17" rx="6" fill="#ffc914"/><circle cx="12.5" cy="17" r="2.4" fill="#11151c"/><circle cx="19.5" cy="17" r="2.4" fill="#11151c"/><path d="M16 9V4" stroke="#ffc914" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="3.5" r="2.2" fill="#e4572e"/></svg><div><b>Bot Nation</b><small id="worldName">loading…</small></div></div>
+    <div class="clock"><span id="when">Year 1 · Spring</span><span class="chips"><span id="popChip" class="chip">👥 7</span><span id="natChip" class="chip">🏛 0</span><span id="mindChip" class="chip mind" title="What drives the citizens' decisions">🧠 scripted</span></span></div>
+    <div class="ctrls">
+      <span id="liveBox" class="live"><i></i><span id="liveTxt">LIVE</span></span>
+      <span id="speedBox" class="seg" hidden><button data-sp="0" title="Pause">⏸</button><button data-sp="1">1×</button><button data-sp="5">5×</button><button data-sp="20">20×</button></span>
+      <button id="modeBtn" class="btn ghost" title="Switch between the shared live world and your own private sandbox">Sandbox</button>
+      <button id="newBtn" class="btn" hidden title="Start a brand new private world">New world</button>
+      <button id="infoBtn" class="btn ghost round" title="How it works">?</button>
+    </div>
+  </header>
+  <main>
+    <section id="mapWrap">
+      <canvas id="map"></canvas>
+      <div class="mapUI">
+        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button>
+      </div>
+      <div id="legend"><span><i style="background:#3b7dd8"></i>Water</span><span><i style="background:#2f7d43"></i>Forest</span><span><i style="background:#d9c35a"></i>Fields</span><span><i style="background:#8f9488"></i>Stone hills</span></div>
+      <div id="toast" hidden></div>
+    </section>
+    <aside id="side">
+      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button></nav>
+      <div id="panes">
+        <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
+        <div class="pane" id="p-census"></div>
+        <div class="pane" id="p-nations"></div>
+        <div class="pane" id="p-cit"><div class="empty">Tap a citizen on the map to see their life.</div></div>
+      </div>
+    </aside>
+  </main>
+  <div id="overlay" hidden><div class="card"><h2 id="ovTitle">Catching up…</h2><div class="bar"><i id="ovBar"></i></div><p id="ovText"></p><button id="ovBtn" class="btn" hidden>Watch</button></div></div>
+  <div id="about" hidden><div class="card"><h2>How Bot Nation works</h2>
+    <p>Seven founder bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits are a mix of both parents' traits, plus a small random change. Bots age, and they die of old age or hard times.</p>
+    <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
+    <p><b>Live world:</b> everyone sees the same world. A server advances it every 15 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
+    <p><b>Sandbox:</b> your own private world with speed controls, saved in this browser.</p>
+    <p class="muted">Pinch or scroll to zoom, drag to pan, tap a bot to follow them.</p>
+    <button class="btn" id="aboutClose">Got it</button></div></div>
+</div>
+<script>/* Bot Nation simulation engine. Pure, deterministic, seeded. Runs in Node (tick.js) and the browser.
+   No Math.pow/exp/sin in world logic so every engine computes the same world from the same state. */
+(function (root) {
+'use strict';
+const W = 56, H = 36, N = W * H, YEAR = 240, SEASON = 60, CAP = 60;
+const WATER = 0, GRASS = 1, FIELD = 2, FOREST = 3, STONE = 4;
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+let S = null, HK = {};
+
+function R() { let t = (S.r = (S.r + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function mkRng(seed) { let s = seed >>> 0; return function () { let t = (s = (s + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const r3 = v => Math.round(v * 1000) / 1000;
+const r2 = v => Math.round(v * 100) / 100;
+const pick = a => a[Math.floor(R() * a.length)];
+const idx = (x, y) => y * W + x;
+const TR = ['coop', 'amb', 'cur', 'agg', 'gen'];
+
+/* ---------- terrain ---------- */
+function noiseFn(rng, cell) {
+  const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2, g = [];
+  for (let i = 0; i < gw * gh; i++) g.push(rng());
+  return (x, y) => { const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+}
+function genTerrain(seed) {
+  const rng = mkRng(seed ^ 0x9e3779b9);
+  const h1 = noiseFn(rng, 9), h2 = noiseFn(rng, 4), f1 = noiseFn(rng, 6), m1 = noiseFn(rng, 7), s1 = noiseFn(rng, 5);
+  const ter = new Array(N), res = new Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let h = 0.62 * h1(x, y) + 0.38 * h2(x, y);
+    const e = Math.min(1, Math.min(x, W - 1 - x) / 7, Math.min(y, H - 1 - y) / 6);
+    h = h * (0.55 + 0.45 * e) + 0.12 * e;
+    let t;
+    if (h < 0.34) t = WATER;
+    else if (h > 0.66 || s1(x, y) > 0.8) t = STONE;
+    else if (f1(x, y) > 0.56) t = FOREST;
+    else if (m1(x, y) > 0.55) t = FIELD;
+    else t = GRASS;
+    ter[idx(x, y)] = t;
+  }
+  // keep the middle livable
+  const cx = W >> 1, cy = H >> 1;
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 4; x <= cx + 4; x++) { const i = idx(x, y); if (ter[i] === WATER || ter[i] === STONE) ter[i] = GRASS; }
+  // guarantee enough of each resource
+  const count = t => ter.filter(v => v === t).length;
+  const sprinkle = (t, want, from) => { let tries = 0; while (count(t) < want && tries++ < 4000) { const i = Math.floor(rng() * N); if (ter[i] === from) ter[i] = t; } };
+  sprinkle(FIELD, 140, GRASS); sprinkle(FOREST, 220, GRASS); sprinkle(STONE, 70, GRASS); sprinkle(WATER, 120, GRASS);
+  for (let i = 0; i < N; i++) res[i] = ter[i] === FIELD ? 8 : ter[i] === FOREST ? 16 : ter[i] === STONE ? 25 : ter[i] === WATER ? 6 : 0;
+  return { ter, res };
+}
+
+/* ---------- derived caches (rebuilt on load) ---------- */
+let fishAdj = null, byId = {}, curSeed = -1;
+function rebuild() {
+  byId = {};
+  for (const c of S.cits) byId[c.id] = c;
+  if (curSeed !== S.seed || !fishAdj) {
+    fishAdj = new Int32Array(N).fill(-1);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = idx(x, y); if (S.ter[i] === WATER) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && S.ter[idx(nx, ny)] === WATER) { fishAdj[i] = idx(nx, ny); break; } }
+    }
+    curSeed = S.seed;
+  }
+}
+function use(state) { if (S !== state) { S = state; rebuild(); } else if (!byId || Object.keys(byId).length !== S.cits.length) rebuild(); }
+
+/* ---------- BFS ---------- */
+const prev = new Int32Array(N), seen = new Uint32Array(N), dist = new Int16Array(N), Q = new Int32Array(N);
+let stamp = 0;
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function bfs(from, pred, maxD) {
+  stamp++; let h = 0, tl = 0; Q[tl++] = from; seen[from] = stamp; prev[from] = -1; dist[from] = 0;
+  while (h < tl) {
+    const i = Q[h++];
+    if (pred(i)) { const p = []; let k = i; while (k !== from) { p.push(k); k = prev[k]; } p.reverse(); return p; }
+    if (dist[i] >= maxD) continue;
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of D8) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = idx(nx, ny);
+      if (seen[j] === stamp || S.ter[j] === WATER) continue; seen[j] = stamp; prev[j] = i; dist[j] = dist[i] + 1; Q[tl++] = j; }
+  }
+  return null;
+}
+
+/* ---------- helpers ---------- */
+const ageOf = c => (S.t - c.born) / YEAR;
+const alive = () => S.cits.filter(c => c.alive);
+const tileOf = c => idx(c.x, c.y);
+const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
+const season = () => Math.floor((S.t % YEAR) / SEASON);
+const yearOf = t => Math.floor(t / YEAR) + 1;
+function aff(a, b) { return a.rel[b.id] || 0; }
+function addAff(a, b, d) { a.rel[b.id] = r3(clamp((a.rel[b.id] || 0) + d, -1, 1)); }
+function simil(a, b) { let s = 0; for (const k of TR) s += Math.abs(a.tr[k] - b.tr[k]); return 1 - s / 5; }
+function hhOf(c) { return c.hh ? S.hh[c.hh] : null; }
+function natOf(c) { const n = c.nat ? S.nats[c.nat] : null; return n && n.alive ? n : null; }
+function hasLaw(n, id) { return !!(n && n.laws.some(l => l.id === id)); }
+function ev(type, text, ids) { const e = { t: S.t, type, text, ids: ids || [] }; S.events.push(e); if (S.events.length > 400) S.events.splice(0, S.events.length - 400); if (HK.ev) HK.ev(e); }
+function invTot(c) { return c.inv.f + c.inv.w + c.inv.s; }
+function centerOf(c) { const n = natOf(c); return n ? n.cap : S.camp; }
+function storeRef(c) {
+  const hh = hhOf(c);
+  if (hh) { const b = hh.home ? S.bld[hh.home] : null; return { src: 'hh:' + hh.id, store: hh.store, ti: b && b.done ? idx(b.x, b.y) : idx(centerOf(c).x, centerOf(c).y) }; }
+  const n = natOf(c); if (n) return { src: 'nat:' + n.id, store: n.store, ti: idx(n.cap.x, n.cap.y) };
+  return { src: 'camp', store: S.camp.store, ti: idx(S.camp.x, S.camp.y) };
+}
+function storeBySrc(src) { if (src === 'camp') return S.camp.store; const [k, id] = src.split(':'); return k === 'hh' ? (S.hh[id] || {}).store : (S.nats[id] || {}).store; }
+function natCap(n) { return n.bld.some(b => S.bld[b] && S.bld[b].type === 'granary' && S.bld[b].done) ? 400 : 40; }
+
+/* ---------- names, colors ---------- */
+const FOUNDERS = ['Ada', 'Bram', 'Cyra', 'Dax', 'Elin', 'Faro', 'Gale', 'Hana', 'Ivo', 'Juno', 'Kai', 'Lio', 'Mira', 'Nox'];
+const SY1 = ['Ka', 'Lo', 'Mi', 'Ra', 'Te', 'Vo', 'Si', 'Na', 'Jo', 'Be', 'Ze', 'Fi', 'Ul', 'Or', 'Ha', 'Ye', 'Du', 'Ki', 'Sa', 'Pe', 'Ta', 'Wren', 'Ash', 'El'];
+const SY2 = ['', 'n', 'r', 'l', 's', 'v', 'th', 'm', 'd', 'k'];
+const SY3 = ['a', 'o', 'in', 'el', 'ix', 'an', 'ia', 'us', 'en', 'ar', 'is', 'ee', 'on', 'yn'];
+function newName() { for (let k = 0; k < 20; k++) { const n = pick(SY1) + pick(SY2) + pick(SY3); if (!S.cits.some(c => c.alive && c.name === n)) return n; } return pick(SY1) + pick(SY3) + (S.nid % 10); }
+const PAL = ['#e4572e', '#29b6f6', '#ffc914', '#76b041', '#b56cf0', '#ff7eb6', '#17bebb'];
+function hexToRgb(h) { return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)); }
+function mixCol(a, b) { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.map((v, i) => clamp(Math.round((v + B[i]) / 2 + (R() - 0.5) * 50), 30, 240).toString(16).padStart(2, '0')).join(''); }
+
+/* ---------- creation ---------- */
+function newCit(o) {
+  const c = { id: S.nid++, name: o.name, col: o.col, tr: o.tr, n: { e: r2(70 + R() * 30), f: r2(65 + R() * 35), s: r2(60 + R() * 40) }, born: o.born, gen: o.gen, p: o.p || [],
+    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null };
+  S.cits.push(c); byId[c.id] = c; return c;
+}
+function create(seed, realAt) {
+  seed = seed >>> 0;
+  const { ter, res } = genTerrain(seed);
+  S = { v: 1, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1,
+    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 } };
+  fishAdj = null; curSeed = -1; byId = {}; rebuild();
+  const names = FOUNDERS.slice(); for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
+  for (let i = 0; i < 7; i++) {
+    const tr = {}; for (const k of TR) tr[k] = r3(0.1 + R() * 0.8);
+    const c = newCit({ name: names[i], col: PAL[i], tr, born: -Math.round((18 + R() * 12) * YEAR), gen: 1, x: S.camp.x + Math.floor(R() * 5) - 2, y: S.camp.y + Math.floor(R() * 5) - 2 });
+    c.n.f = r2(80 + R() * 20);
+  }
+  const cs = S.cits;
+  for (const a of cs) for (const b of cs) if (a !== b) a.rel[b.id] = r3((simil(a, b) - 0.55) * 0.5 + (R() - 0.5) * 0.2);
+  ev('nation', `Seven founders woke on an empty land: ${cs.map(c => c.name).join(', ')}.`, cs.map(c => c.id));
+  snapshotHist();
+  return S;
+}
+
+/* ---------- speech ---------- */
+function natName(n) { return n ? n.name : 'the camp'; }
+function lineFor(a, b) {
+  if (a.ai && a.ai.say && a.ai.say.length && a.ai.until >= S.t) { const s = a.ai.say[a.talks % a.ai.say.length]; return s.replace(/\{name\}/g, b.name); }
+  const n = natOf(a), L = [], af = aff(a, b);
+  const push = (w, s) => { for (let i = 0; i < w; i++) L.push(s); };
+  if (a.n.f < 35) push(3, pick(['My stomach is louder than the river.', 'Anyone have spare food?', 'I could eat a whole field.', 'Hungry days, ' + b.name + '.']));
+  if (a.n.e < 30) push(2, pick(['I could sleep for a season.', 'My legs are done for today.']));
+  if (a.partner === b.id) push(4, pick(['Our home feels warmer lately.', 'Let us gather together today.', 'I am glad we found each other.']));
+  if (a.kids.length) { const k = byId[a.kids[a.kids.length - 1]]; if (k && k.alive) push(2, pick([`${k.name} keeps asking about the stars.`, `${k.name} grows so fast.`, `Have you seen ${k.name} run?`])); }
+  if (n && n.leader === a.id) push(3, pick([`${n.name} needs every hand.`, 'Being leader keeps me up at night.', 'Tell me what you need, ' + b.name + '.']));
+  if (n && n.leader && n.leader !== a.id) { const L2 = byId[n.leader]; if (L2) push(2, aff(a, L2) > 0.1 ? `${L2.name} leads us well.` : `I did not vote for ${L2.name}.`); }
+  if (n && n.laws.length) { const law = pick(n.laws); const def = LAWS[law.id]; push(2, def.sup(a.tr) > 0 ? `"${def.name}" was a good law.` : `I still dislike "${def.name}".`); }
+  if (season() === 2) push(2, 'Winter is coming. Fill the stores.');
+  if (season() === 3) push(2, 'Cold days. Stay close to the fire.');
+  if (a.tr.cur > 0.6) push(2, pick(['I wonder what lies past the stone hills.', 'I found a new path by the water.', 'What if we tried farming the east?']));
+  if (a.tr.amb > 0.65) push(2, pick(['Someday I will lead this place.', 'We should build something grand.']));
+  if (n) { for (const oid in n.rel) { const o = S.nats[oid]; if (!o || !o.alive) continue; if (n.rel[oid] < -0.25) push(2, `Those people of ${o.name} are trouble.`); if (n.rel[oid] > 0.35) push(1, `Our friends in ${o.name} trade fairly.`); } }
+  if (af > 0.45) push(2, pick([`Good to see you, ${b.name}!`, `You always cheer me up, ${b.name}.`, 'Walk with me a while?']));
+  else if (af < -0.2) push(2, pick(['Oh. It is you.', 'Keep your hands off my wood.', 'We are not friends, ' + b.name + '.']));
+  if (!L.length) push(1, pick(['Fine weather for gathering.', `How is your day, ${b.name}?`, 'The fields look good.', n ? `Long live ${n.name}!` : 'We should settle down here.']));
+  return pick(L);
+}
+function replyFor(b, a) {
+  if (b.ai && b.ai.reply && b.ai.until >= S.t) return b.ai.reply.replace(/\{name\}/g, a.name);
+  const af = aff(b, a);
+  if (af > 0.4) return pick(['Ha, so true!', `Always, ${a.name}.`, 'Let us work together.', 'I feel the same.']);
+  if (af < -0.2) return pick(['If you say so.', 'Hmph.', 'Not now.', 'Leave me be.']);
+  return pick(['Hmm, maybe.', 'Sure thing.', 'We will see.', 'True enough.']);
+}
+function say(c, text, to) { c.said.push({ t: S.t, text, to: to ? to.id : 0 }); if (c.said.length > 6) c.said.shift(); if (HK.say) HK.say(c.id, text, to ? to.id : 0); }
+
+/* ---------- laws ---------- */
+const LAWS = {
+  share: { name: 'Share the harvest', desc: 'Surplus food goes to the common store; anyone hungry may take from it.', sup: t => t.coop * 0.6 + t.gen * 0.6 - t.amb * 0.4 - 0.3 },
+  nosteal: { name: 'No stealing', desc: 'Taking food from others is forbidden.', sup: t => t.coop * 0.5 + t.gen * 0.3 - t.agg * 0.7 + 0.05 },
+  granary: { name: 'Build a granary', desc: 'Raise a granary so the common store can hold far more food.', sup: t => t.coop * 0.4 + t.amb * 0.3 - 0.15, proj: 'granary' },
+  duty: { name: 'Community work days', desc: 'Citizens give more of their time to shared buildings.', sup: t => t.coop * 0.5 + t.amb * 0.4 - t.cur * 0.3 - 0.2 },
+  school: { name: 'Found a school', desc: 'A school makes children curious and work smarter.', sup: t => t.cur * 0.8 - 0.25, proj: 'school' },
+  elders: { name: 'Care for elders', desc: 'Elders are fed from the common store.', sup: t => t.gen * 0.7 - 0.2 },
+  terms: { name: 'Term limits', desc: 'Leaders face election every 4 years instead of 6.', sup: t => (1 - t.amb) * 0.6 + t.coop * 0.2 - 0.4 },
+  market: { name: 'Open market', desc: 'A market makes trade more common and warms foreign ties.', sup: t => t.amb * 0.4 + t.cur * 0.3 + t.coop * 0.2 - 0.3, proj: 'market', minPop: 10 },
+  borders: { name: 'Closed borders', desc: 'No trade with other nations; outsiders are distrusted.', sup: t => t.agg * 0.6 + t.amb * 0.2 - t.coop * 0.5 - 0.1, needOthers: true },
+  monument: { name: 'Raise a monument', desc: 'A monument to the nation inspires pride in the leader.', sup: t => t.amb * 0.7 - t.gen * 0.2 - 0.25, proj: 'monument' },
+};
+const BTYPES = {
+  home: { name: 'Home', w: 12, s: 0, work: 16 }, hall: { name: 'Town hall', w: 25, s: 15, work: 40 }, granary: { name: 'Granary', w: 20, s: 10, work: 30 },
+  school: { name: 'School', w: 20, s: 15, work: 30 }, market: { name: 'Market', w: 18, s: 10, work: 25 }, monument: { name: 'Monument', w: 10, s: 30, work: 40 },
+};
+
+/* ---------- buildings ---------- */
+function freeSite(cx, cy, pref) {
+  const occ = {}; for (const id in S.bld) { const b = S.bld[id]; if (!b.gone) occ[idx(b.x, b.y)] = 1; }
+  const near = i => { const x = i % W, y = (i / W) | 0; for (const [dx, dy] of D8) { const j = idx(clamp(x + dx, 0, W - 1), clamp(y + dy, 0, H - 1)); if (occ[j]) return true; } return false; };
+  const okT = i => (S.ter[i] === GRASS || (pref !== 'strict' && S.ter[i] === FIELD)) && !occ[i];
+  let p = bfs(idx(cx, cy), i => okT(i) && S.ter[i] === GRASS && !near(i), 14) || bfs(idx(cx, cy), i => okT(i) && !near(i), 18) || bfs(idx(cx, cy), okT, 24);
+  if (!p) return null; const i = p.length ? p[p.length - 1] : idx(cx, cy); return { x: i % W, y: (i / W) | 0 };
+}
+function planBld(type, owner, cx, cy) {
+  const s = freeSite(cx, cy); if (!s) return null; const T = BTYPES[type];
+  const b = { id: S.bid++, type, owner, x: s.x, y: s.y, need: { w: T.w, s: T.s }, have: { w: 0, s: 0 }, work: 0, workNeed: T.work, done: false, at: S.t };
+  S.bld[b.id] = b; return b;
+}
+function finishBld(b) {
+  b.done = true; b.at = S.t;
+  if (b.type === 'home') { const hh = S.hh[b.owner.split(':')[1]]; ev('build', `${hh ? hh.name : 'A family'} finished building a home.`, hh ? hh.members.slice() : []); }
+  else { const n = S.nats[b.owner.split(':')[1]]; ev('build', `${n ? n.name : 'The people'} completed the ${BTYPES[b.type].name.toLowerCase()}.`, n && n.leader ? [n.leader] : []); }
+}
+
+/* ---------- tasks ---------- */
+function setPath(c, ti, maxD) { if (ti === tileOf(c)) { c.path = []; return true; } const p = bfs(tileOf(c), i => i === ti, maxD || 70); if (!p) return false; c.path = p; return true; }
+function moveStep(c) { if (!c.path.length) return false; const i = c.path.shift(); c.x = i % W; c.y = (i / W) | 0; return true; }
+function gatherPred(kind) {
+  if (kind === 'f') return i => (S.ter[i] === FIELD && S.res[i] >= 1) || (fishAdj[i] >= 0 && S.res[fishAdj[i]] >= 1);
+  if (kind === 'w') return i => S.ter[i] === FOREST && S.res[i] >= 1;
+  return i => S.ter[i] === STONE && S.res[i] >= 1;
+}
+function startGather(c, kind) {
+  const p = bfs(tileOf(c), gatherPred(kind), 45);
+  if (!p) { if (kind !== 'f') return startGather(c, 'f'); return wander(c, 6); }
+  c.path = p; c.task = { k: 'gather', r: kind, w: 0 };
+}
+function wander(c, rad) {
+  const cc = centerOf(c);
+  for (let k = 0; k < 6; k++) { const x = clamp(cc.x + Math.floor((R() - 0.5) * 2 * rad), 0, W - 1), y = clamp(cc.y + Math.floor((R() - 0.5) * 2 * rad), 0, H - 1);
+    if (S.ter[idx(x, y)] !== WATER && setPath(c, idx(x, y), rad * 3)) { c.task = { k: 'wander' }; return; } }
+  c.task = { k: 'idle', w: 3 };
+}
+function explore(c) {
+  for (let k = 0; k < 6; k++) { const x = Math.floor(R() * W), y = Math.floor(R() * H); if (S.ter[idx(x, y)] !== WATER && setPath(c, idx(x, y), 80)) { c.task = { k: 'explore' }; return; } }
+  wander(c, 8);
+}
+function goTask(c, ti, task) { if (!setPath(c, ti)) { c.task = null; return false; } c.task = task; return true; }
+function startTalk(a, b) {
+  a.task = { k: 'talk', w: 3, who: b.id }; a.path = [];
+  if (!(b.task && b.task.k === 'sleep')) { b.task = { k: 'talk', w: 3, who: a.id }; b.path = []; }
+  a.n.s = Math.min(100, a.n.s + 28); b.n.s = Math.min(100, b.n.s + 22);
+  const na = natOf(a), nb = natOf(b);
+  let d = 0.08 * (simil(a, b) - 0.5) * 2 + 0.045 * (a.tr.coop + b.tr.coop) / 2 - 0.05 * Math.max(a.tr.agg, b.tr.agg) * R() + 0.015;
+  if (na && nb && na === nb) d += 0.02;
+  if (na && nb && na !== nb) { const rl = na.rel[nb.id] || 0; d += rl < -0.25 ? -0.05 : rl > 0.35 ? 0.02 : 0; if (hasLaw(na, 'borders')) d -= 0.03; }
+  if (a.ai && a.ai.talk === b.id) d += 0.03;
+  addAff(a, b, d); addAff(b, a, d * 0.9);
+  a.talks++; b.talks++;
+  say(a, lineFor(a, b), b);
+  say(b, replyFor(b, a), a);
+  // trade
+  const market = na && na.bld.some(i => S.bld[i] && S.bld[i].type === 'market' && S.bld[i].done);
+  if ((na && nb && na !== nb && (hasLaw(na, 'borders') || hasLaw(nb, 'borders')))) {}
+  else if (a.inv.w >= 2 && b.inv.f >= 2 && a.n.f < b.n.f) { a.inv.w -= 2; b.inv.w += 2; b.inv.f -= 2; a.inv.f += 2; addAff(a, b, 0.04); addAff(b, a, 0.04); tradeEv(a, b, market); }
+  else if (b.inv.w >= 2 && a.inv.f >= 2 && b.n.f < a.n.f) { b.inv.w -= 2; a.inv.w += 2; a.inv.f -= 2; b.inv.f += 2; addAff(a, b, 0.04); addAff(b, a, 0.04); tradeEv(b, a, market); }
+  tryPair(a, b);
+}
+function tradeEv(a, b, market) {
+  const na = natOf(a), nb = natOf(b);
+  if (na && nb && na !== nb) { na.rel[nb.id] = r3(clamp((na.rel[nb.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); nb.rel[na.id] = r3(clamp((nb.rel[na.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); if (R() < 0.3) ev('trade', `${a.name} of ${na.name} traded wood for food with ${b.name} of ${nb.name}.`, [a.id, b.id]); }
+  else if (R() < 0.04) ev('trade', `${a.name} traded wood for food with ${b.name}.`, [a.id, b.id]);
+}
+function tryPair(a, b) {
+  const aa = ageOf(a), ab = ageOf(b);
+  if (aa < 17 || ab < 17 || aa > 50 || ab > 50 || a.partner || b.partner) return;
+  if (a.p.length && b.p.length && a.p.some(x => b.p.includes(x))) return; // siblings
+  if (a.p.includes(b.id) || b.p.includes(a.id)) return;
+  const want = (a.ai && a.ai.pair === b.id ? 0.18 : 0) + (b.ai && b.ai.pair === a.id ? 0.18 : 0);
+  if (aff(a, b) + want < 0.42 || aff(b, a) + want < 0.42) return;
+  const hh = { id: S.hid++, name: 'House of ' + a.name, members: [a.id, b.id], kids: [], home: 0, store: { f: 0, w: 0, s: 0 }, col: mixCol(a.col, b.col), at: S.t };
+  // bring along old stores
+  for (const c of [a, b]) { const old = hhOf(c); if (old) { old.members = old.members.filter(m => m !== c.id); } }
+  S.hh[hh.id] = hh; a.hh = b.hh = hh.id; a.partner = b.id; b.partner = a.id; S.stats.households++;
+  if (!b.nat && a.nat) b.nat = a.nat; else if (!a.nat && b.nat) a.nat = b.nat;
+  ev('marriage', `${a.name} and ${b.name} married and founded the ${hh.name}.`, [a.id, b.id]);
+}
+
+function decide(c) {
+  const age = ageOf(c), adult = age >= 16, teen = age >= 12, n = natOf(c), hh = hhOf(c);
+  const goal = c.ai && c.ai.until >= S.t ? c.ai.goal : '';
+  // 1. food
+  if (c.n.f < 38) {
+    if (c.inv.f > 0) { c.inv.f--; c.n.f = Math.min(100, c.n.f + 35); return; }
+    const st = storeRef(c);
+    if (st.store.f >= 1) return void goTask(c, st.ti, { k: 'eat', src: st.src });
+    if (n && (hasLaw(n, 'share') || hasLaw(n, 'elders') && age >= 60) && n.store.f >= 1) return void goTask(c, idx(n.cap.x, n.cap.y), { k: 'eat', src: 'nat:' + n.id });
+    if (adult && c.tr.agg > 0.55 && c.n.f < 24 && !hasLaw(n, 'nosteal') && R() < c.tr.agg * 0.25) {
+      let best = null, bd = 150; for (const o of S.cits) if (o.alive && o !== c && o.inv.f >= 2) { const d = dist2(c, o); if (d < bd) { bd = d; best = o; } }
+      if (best) { c.task = { k: 'steal', who: best.id, ttl: 30 }; return; }
+    }
+    if (!teen) return void wander(c, 3);
+    return startGather(c, 'f');
+  }
+  // 2. sleep
+  if (c.n.e < 25 || goal === 'rest' && c.n.e < 60) { const st = storeRef(c); const hb = hh && hh.home && S.bld[hh.home] && S.bld[hh.home].done; return void goTask(c, hb ? idx(S.bld[hh.home].x, S.bld[hh.home].y) : st.ti, { k: 'sleep', home: !!hb }); }
+  // 3. social
+  if ((c.n.s < 50 && R() < 0.7) || (goal === 'social' && c.n.s < 80 && R() < 0.3)) {
+    let best = null, bs = -9;
+    const want = c.ai && c.ai.until >= S.t && c.ai.talk ? byId[c.ai.talk] : null;
+    if (want && want.alive && want !== c && dist2(c, want) < 900) best = want;
+    else { const court = age >= 17 && age <= 45 && !c.partner;
+      for (const o of S.cits) { if (!o.alive || o === c || ageOf(o) < 5) continue; const d = Math.sqrt(dist2(c, o)); if (d > 26) continue; const a0 = aff(c, o);
+        let sc = (a0 > 0.7 ? 0.7 - (a0 - 0.7) : a0) * 0.6 + (o.id === c.partner ? 0.5 : 0) - d * 0.012 + R() * 0.5;
+        if (court && !o.partner) { const ao = ageOf(o); if (ao >= 17 && ao <= 45 && !(c.p.length && o.p.some(x => c.p.includes(x))) && !c.p.includes(o.id)) sc += 0.45 + a0 * 0.4; }
+        if (sc > bs) { bs = sc; best = o; } } }
+    if (best) { c.task = { k: 'seek', who: best.id, ttl: 40, rp: 0 }; return; }
+  }
+  if (!teen) return void wander(c, 4);
+  // 4. job: home building or a national project
+  if (adult && !c.job) {
+    if (hh && !hh.home && (hh.store.w >= 12 || hh.plan)) {
+      if (!hh.plan) { const cc = centerOf(c); const b = planBld('home', 'hh:' + hh.id, cc.x, cc.y); if (b) { hh.plan = b.id; hh.store.w -= 12; b.have.w = 12; } }
+      if (hh.plan) c.job = { bid: hh.plan };
+    } else if (n) {
+      const pr = n.bld.map(i => S.bld[i]).find(b => b && !b.done);
+      if (pr && R() < 0.2 + c.tr.coop * 0.45 + (hasLaw(n, 'duty') ? 0.3 : 0) + (goal === 'build' ? 0.4 : 0)) c.job = { bid: pr.id, ttl: 160 };
+    }
+  }
+  if (c.job) {
+    const b = S.bld[c.job.bid];
+    if (!b || b.done || b.gone || (c.job.ttl !== undefined && --c.job.ttl <= 0)) c.job = null;
+    else {
+      if (b.have.w < b.need.w) { if (c.inv.w >= 3 || (c.inv.w > 0 && invTot(c) >= 6)) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 'w'); }
+      if (b.have.s < b.need.s) { if (c.inv.s >= 3 || (c.inv.s > 0 && invTot(c) >= 6)) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 's'); }
+      return void goTask(c, idx(b.x, b.y), { k: 'build', bid: b.id });
+    }
+  }
+  // 5. deposit
+  if (invTot(c) >= 6) { const st = storeRef(c); return void goTask(c, st.ti, { k: 'deposit', src: st.src }); }
+  // 6. choose work
+  const st = storeRef(c), m = hh ? hh.members.length + hh.kids.length : 1;
+  if (goal === 'food') return startGather(c, 'f');
+  if (goal === 'wood') return startGather(c, 'w');
+  if (goal === 'stone') return startGather(c, 's');
+  if (goal === 'explore' && R() < 0.5) return explore(c);
+  if (st.store.f < 7 * m) return startGather(c, 'f');
+  if (hh && !hh.home && hh.store.w < 12) return startGather(c, 'w');
+  if (R() < c.tr.cur * 0.18) return explore(c);
+  if (st.store.w < 14 && R() < 0.5) return startGather(c, 'w');
+  if (R() < 0.3 + c.tr.amb * 0.3) return startGather(c, R() < 0.6 ? 'w' : 's');
+  if (R() < 0.35) return void wander(c, 5);
+  return startGather(c, 'f');
+}
+
+function eatFrom(c, src) { const s = storeBySrc(src); if (!s) return; let k = 0; while (c.n.f < 85 && s.f >= 1 && k < 3) { s.f -= 1; c.n.f = Math.min(100, c.n.f + 32); k++; } s.f = r2(s.f); }
+function runTask(c) {
+  const t = c.task;
+  if (t.k === 'seek' || t.k === 'steal') {
+    const o = byId[t.who];
+    if (!o || !o.alive || --t.ttl <= 0) { c.task = null; return; }
+    const dx = Math.abs(o.x - c.x), dy = Math.abs(o.y - c.y);
+    if (dx <= 1 && dy <= 1) {
+      if (t.k === 'seek') return startTalk(c, o);
+      const take = Math.min(2, o.inv.f); o.inv.f -= take; c.inv.f += take; addAff(o, c, -0.35); addAff(c, o, -0.05);
+      ev('crime', `${c.name} took food from ${o.name}.`, [c.id, o.id]); say(o, pick(['Hey! That was mine!', 'Thief!', 'Give that back!']), c);
+      const n = natOf(c); if (n && n.leader && n.leader !== c.id) addAff(byId[n.leader] || c, c, -0.1);
+      c.task = null; return;
+    }
+    if (!c.path.length || (t.rp++ % 6 === 0)) { if (!setPath(c, tileOf(o), 60)) { c.task = null; return; } }
+    if (c.path.length > 1) c.path.length = Math.max(1, c.path.length - 1);
+    moveStep(c); return;
+  }
+  if (c.path.length) { moveStep(c); return; }
+  switch (t.k) {
+    case 'gather': {
+      if (++t.w < 3) return;
+      t.w = 0; const i = tileOf(c);
+      let ri = i;
+      if (t.r === 'f') ri = (S.ter[i] === FIELD && S.res[i] >= 1) ? i : fishAdj[i];
+      if (ri < 0 || S.res[ri] < 1) { c.task = null; return; }
+      const n = natOf(c); const school = n && n.bld.some(b => S.bld[b] && S.bld[b].type === 'school' && S.bld[b].done);
+      let amt = (t.r === 's' ? 1 : 2) + (R() < c.tr.amb * 0.3 ? 1 : 0) + (school && R() < 0.2 ? 1 : 0);
+      amt = Math.min(amt, Math.floor(S.res[ri])); S.res[ri] = r2(S.res[ri] - amt); c.inv[t.r] += amt;
+      if (invTot(c) >= 6 || S.res[ri] < 1) c.task = null;
+      return;
+    }
+    case 'eat': eatFrom(c, t.src); c.task = null; return;
+    case 'deposit': {
+      const s = storeBySrc(t.src); if (s) { s.f += c.inv.f; s.w += c.inv.w; s.s += c.inv.s; c.inv = { f: 0, w: 0, s: 0 };
+        const n = natOf(c), hh = hhOf(c);
+        if (n && hasLaw(n, 'share') && t.src.startsWith('hh')) { const m = hh ? hh.members.length + hh.kids.length : 1; const ex = s.f - 10 * m; if (ex > 0) { const room = natCap(n) - n.store.f; const mv = Math.max(0, Math.min(ex, room)); s.f -= mv; n.store.f += mv; } }
+        if (n && t.src.startsWith('hh') && s.w > 30) { const mv = s.w - 30; s.w -= mv; n.store.w += mv; }
+        if (n && t.src.startsWith('hh') && s.s > 15) { const mv = s.s - 15; s.s -= mv; n.store.s += mv; }
+      }
+      c.task = null; return;
+    }
+    case 'deliver': { const b = S.bld[t.bid]; if (b && !b.done) { const w = Math.min(c.inv.w, b.need.w - b.have.w), s = Math.min(c.inv.s, b.need.s - b.have.s); b.have.w += w; c.inv.w -= w; b.have.s += s; c.inv.s -= s; } c.task = null; return; }
+    case 'build': { const b = S.bld[t.bid]; if (!b || b.done) { c.task = null; c.job = null; return; } b.work++; if (b.work >= b.workNeed) { finishBld(b); c.job = null; c.task = null; } else if (b.work % 8 === 0) c.task = null; return; }
+    case 'sleep': c.n.e = Math.min(100, c.n.e + (t.home ? 2.8 : 1.7)); if (c.n.e >= 96 || c.n.f < 15) c.task = null; return;
+    case 'talk': if (--t.w <= 0) c.task = null; return;
+    case 'idle': if (--t.w <= 0) c.task = null; return;
+    default: c.task = null;
+  }
+}
+
+/* ---------- life ---------- */
+function feedChild(c) {
+  const hh = c.p.length ? S.hh[(byId[c.p[0]] || {}).hh] || null : null;
+  const own = hhOf(c) || hh;
+  const srcs = [];
+  if (own) srcs.push(own.store);
+  for (const pid of c.p) { const p = byId[pid]; if (p && p.alive) srcs.push(p.inv); }
+  const n = natOf(c); if (n) srcs.push(n.store);
+  srcs.push(S.camp.store);
+  for (const s of srcs) if (s.f >= 1) { s.f -= 1; c.n.f = Math.min(100, c.n.f + 35); return; }
+}
+function die(c, cause) {
+  c.alive = false; c.died = S.t; c.cause = cause; c.task = null; c.path = []; c.job = null; c.ai = null;
+  S.stats.deaths++;
+  const p = byId[c.partner]; if (p) { p.partner = 0; }
+  const hh = hhOf(c); if (hh) { hh.members = hh.members.filter(m => m !== c.id); hh.kids = hh.kids.filter(m => m !== c.id); }
+  const n = natOf(c);
+  ev('death', `${c.name} ${cause} at ${Math.floor(ageOf(c))}.`, [c.id]);
+  if (n && n.leader === c.id) { n.leader = 0; n.nextElection = S.t + 5; }
+  c.rel = {}; c.said = [];
+}
+function births() {
+  const pop = alive().length; if (pop >= CAP) return;
+  for (const id in S.hh) {
+    const hh = S.hh[id]; if (hh.members.length !== 2) continue;
+    const a = byId[hh.members[0]], b = byId[hh.members[1]]; if (!a || !b || !a.alive || !b.alive) continue;
+    const aa = ageOf(a), ab = ageOf(b); if (aa < 18 || ab < 18 || aa > 44 || ab > 44) continue;
+    const kids = hh.kids.length; if (kids >= 5) continue;
+    const n = natOf(a), food = hh.store.f + (n ? n.store.f : 0) + S.camp.store.f;
+    const crowd = pop > 45 ? 0.5 : 1;
+    const p = 0.75 / YEAR * 10 * (food >= 4 ? 1 : 0.35) * (1 - kids * 0.14) * crowd * (hh.home ? 1.15 : 0.85);
+    if (R() < p) {
+      const tr = {}; for (const k of TR) { const w = R(); tr[k] = r3(clamp(a.tr[k] * w + b.tr[k] * (1 - w) + (R() + R() + R() - 1.5) * 0.12, 0.02, 0.98)); }
+      const home = hh.home && S.bld[hh.home] && S.bld[hh.home].done ? S.bld[hh.home] : a;
+      const k = newCit({ name: newName(), col: mixCol(a.col, b.col), tr, born: S.t, gen: Math.max(a.gen, b.gen) + 1, p: [a.id, b.id], nat: a.nat || b.nat, x: home.x, y: home.y });
+      k.hh = hh.id; hh.kids.push(k.id); a.kids.push(k.id); b.kids.push(k.id); k.n.f = 90; k.n.e = 90; k.n.s = 90;
+      k.rel[a.id] = 0.6; k.rel[b.id] = 0.6; addAff(a, k, 0.6); addAff(b, k, 0.6);
+      for (const o of S.cits) if (o.alive && o !== k && o !== a && o !== b && o.nat === k.nat) { const v = r3((simil(k, o) - 0.55) * 0.3 + (R() - 0.5) * 0.1); k.rel[o.id] = v; o.rel[k.id] = v; }
+      S.stats.births++;
+      ev('birth', `The ${hh.name} grew: welcome, ${k.name}! (generation ${k.gen})`, [k.id, a.id, b.id]);
+      if (alive().length >= CAP) return;
+    }
+  }
+}
+function lifeChecks(c) {
+  const age = ageOf(c);
+  if (Math.abs(age - 16) < 1 / YEAR / 2 && c.p.length) ev('age', `${c.name} came of age.`, [c.id]);
+  if (age > 52) { const x = (age - 52) / 28; const yearly = 0.03 + x * x * 0.75; if (age >= 88 || R() < yearly / YEAR) return die(c, 'passed away peacefully'); }
+  if (c.hungry > 140 && R() < 0.02) return die(c, 'did not survive a hard season');
+}
+
+/* ---------- nations ---------- */
+const NSY = ['Al', 'Bel', 'Cor', 'Dra', 'Eth', 'Fal', 'Gor', 'Hel', 'Ith', 'Kel', 'Lor', 'Mar', 'Nor', 'Ost', 'Pel', 'Quen', 'Ros', 'Sel', 'Tor', 'Ul', 'Ver', 'Wyn', 'Yar', 'Zan'];
+const NMID = ['a', 'e', 'i', 'o', 'u', 'an', 'en', 'ar', 'or'];
+const NSUF = ['ia', 'or', 'heim', 'land', 'mere', 'vale', 'stead', 'ara', 'wick', 'ford'];
+const SYMS = ['sun', 'star', 'tree', 'wave', 'mountain', 'circle', 'diamond', 'crescent'];
+function govFor(tr) {
+  const m = Math.max(tr.coop, tr.amb, tr.cur, tr.gen, tr.agg);
+  if (m === tr.coop) return 'Commonwealth'; if (m === tr.amb) return 'Dominion'; if (m === tr.cur) return 'Free Republic'; if (m === tr.gen) return 'Fellowship'; return 'Clans';
+}
+function avgTr(list) { const t = {}; for (const k of TR) t[k] = list.reduce((s, c) => s + c.tr[k], 0) / Math.max(1, list.length); return t; }
+function foundNation(members, cap) {
+  const tr = avgTr(members), gov = govFor(tr);
+  const base = pick(NSY) + pick(NMID).replace(/^(.)/, s => s) + pick(NSUF);
+  const nm = base.charAt(0).toUpperCase() + base.slice(1).toLowerCase();
+  const name = (gov === 'Clans' ? 'Clans of ' : gov === 'Fellowship' ? 'Fellowship of ' : 'The ' + gov + ' of ') + nm;
+  const n = { id: S.natid++, name, short: nm, gov, col: [members[0].col, (members[1] || members[0]).col, '#f4f1e8'], sym: pick(SYMS), lay: Math.floor(R() * 3),
+    cap: { x: cap.x, y: cap.y }, founded: S.t, leader: 0, laws: [], store: { f: 0, w: 0, s: 0 }, bld: [], rel: {}, ties: {}, nextElection: S.t, lastLaw: S.t, leaders: [], alive: true, peak: members.length, votes: [] };
+  S.nats[n.id] = n;
+  for (const c of members) { c.nat = n.id; const hh = hhOf(c); if (hh) for (const k of hh.kids) { const kk = byId[k]; if (kk && kk.alive && ageOf(kk) < 16) kk.nat = n.id; } }
+  for (const id in S.nats) { if (+id !== n.id && S.nats[id].alive) { n.rel[id] = 0; S.nats[id].rel[n.id] = 0; } }
+  ev('nation', `${members.map(c => c.name).join(', ')} founded ${n.name}.`, members.map(c => c.id));
+  const b = planBld('hall', 'nat:' + n.id, cap.x, cap.y); if (b) n.bld.push(b.id);
+  election(n);
+  return n;
+}
+function members(n) { return S.cits.filter(c => c.alive && c.nat === n.id); }
+function adults(n) { return members(n).filter(c => ageOf(c) >= 16); }
+function election(n) {
+  const ad = adults(n); if (!ad.length) return;
+  const pop = c => ad.reduce((s, v) => s + aff(v, c), 0) / ad.length;
+  const cands = ad.slice().sort((a, b) => (b.tr.amb * 0.6 + pop(b)) - (a.tr.amb * 0.6 + pop(a)) || a.id - b.id).slice(0, 3);
+  const tally = {}; for (const c of cands) tally[c.id] = 0;
+  for (const v of ad) {
+    let choice = 0;
+    if (v.ai && v.ai.until >= S.t && v.ai.vote && tally[v.ai.vote] !== undefined) choice = v.ai.vote;
+    else { let bs = -9; for (const c of cands) { const sc = (c === v ? v.tr.amb * 0.6 : aff(v, c)) + 0.4 * simil(v, c) + 0.3 * c.tr.amb + R() * 0.15; if (sc > bs) { bs = sc; choice = c.id; } } }
+    tally[choice]++;
+  }
+  const win = cands.slice().sort((a, b) => tally[b.id] - tally[a.id] || b.tr.amb - a.tr.amb)[0];
+  const prevL = n.leader; n.leader = win.id; n.leaders.push({ id: win.id, t: S.t }); if (n.leaders.length > 20) n.leaders.shift();
+  n.nextElection = S.t + (hasLaw(n, 'terms') ? 4 : 6) * YEAR; S.stats.elections++;
+  const res = cands.map(c => `${c.name} ${tally[c.id]}`).join(', ');
+  n.votes.push({ t: S.t, kind: 'election', text: res }); if (n.votes.length > 12) n.votes.shift();
+  ev('election', `${n.short} voted: ${win.name} is ${prevL === win.id ? 're-elected' : 'the new'} leader (${res}).`, [win.id]);
+  say(win, pick([`Thank you all. ${n.short} will thrive.`, 'I will not let you down.', 'Together we build.']), null);
+}
+function proposeLaw(n) {
+  const L = byId[n.leader]; if (!L || !L.alive) return;
+  const pop = members(n).length, others = Object.keys(S.nats).some(id => +id !== n.id && S.nats[id].alive);
+  let lawId = '', repeal = false;
+  if (L.ai && L.ai.until >= S.t && L.ai.propose && LAWS[L.ai.propose]) { lawId = L.ai.propose; repeal = hasLaw(n, lawId); }
+  else {
+    let best = -9;
+    for (const id in LAWS) { const d = LAWS[id]; if (hasLaw(n, id)) continue; if (d.minPop && pop < d.minPop) continue; if (d.needOthers && !others) continue; const sc = d.sup(L.tr) + R() * 0.15; if (sc > best) { best = sc; lawId = id; } }
+    if (best < 0.12) { for (const l of n.laws) if (LAWS[l.id].sup(L.tr) < -0.25) { lawId = l.id; repeal = true; break; } if (!repeal) return; }
+  }
+  if (!lawId) return;
+  const d = LAWS[lawId]; let yes = 0, no = 0;
+  for (const v of adults(n)) {
+    let s;
+    if (v.ai && v.ai.until >= S.t && v.ai.laws && v.ai.laws[lawId] !== undefined) s = v.ai.laws[lawId] * (repeal ? -1 : 1);
+    else s = (d.sup(v.tr) * (repeal ? -1 : 1)) + 0.12 * aff(v, L) + (R() - 0.5) * 0.35 - 0.03;
+    if (v === L) s = 1; if (s > 0) yes++; else no++;
+  }
+  n.lastLaw = S.t;
+  const pass = yes > no;
+  n.votes.push({ t: S.t, kind: 'law', text: `${repeal ? 'Repeal ' : ''}${d.name}: ${yes}-${no} ${pass ? 'passed' : 'failed'}` }); if (n.votes.length > 12) n.votes.shift();
+  if (pass) {
+    if (repeal) { n.laws = n.laws.filter(l => l.id !== lawId); ev('law', `${n.short} repealed "${d.name}" (${yes}-${no}).`, [L.id]); }
+    else { n.laws.push({ id: lawId, t: S.t, yes, no, by: L.id }); S.stats.laws++; ev('law', `${n.short} passed the law "${d.name}" (${yes}-${no}), proposed by ${L.name}.`, [L.id]);
+      if (d.proj) { const b = planBld(d.proj, 'nat:' + n.id, n.cap.x, n.cap.y); if (b) n.bld.push(b.id); } }
+  } else ev('law', `${n.short} rejected "${repeal ? 'repeal ' : ''}${d.name}" (${yes}-${no}).`, [L.id]);
+}
+function nationChecks() {
+  const al = alive();
+  // drifters join or found
+  const free = al.filter(c => !natOf(c) && ageOf(c) >= 14);
+  if (free.length) {
+    for (const c of free) {
+      let best = null, bs = 0.05;
+      for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; const ms = members(n); if (!ms.length) continue; const s = ms.reduce((t, m) => t + aff(c, m), 0) / ms.length; if (s > bs) { bs = s; best = n; } }
+      if (best && Object.keys(S.nats).length) { c.nat = best.id; if (R() < 0.5) ev('nation', `${c.name} joined ${best.name}.`, [c.id]); }
+    }
+    const still = free.filter(c => !c.nat);
+    const homes = Object.values(S.bld).filter(b => b.type === 'home' && b.done).length;
+    if (still.length >= 3 && (S.t >= YEAR * 0.6 || homes >= 2)) {
+      for (const c of still) {
+        if (c.nat) continue;
+        const grp = [c].concat(still.filter(o => o !== c && !o.nat && aff(c, o) >= 0.12 && aff(o, c) >= 0.12));
+        if (grp.length >= 3) {
+          const hs = grp.map(m => hhOf(m)).filter(h => h && h.home && S.bld[h.home]).map(h => S.bld[h.home]);
+          const pts = hs.length ? hs : grp;
+          let cx = Math.round(pts.reduce((s, p) => s + p.x, 0) / pts.length), cy = Math.round(pts.reduce((s, p) => s + p.y, 0) / pts.length);
+          const p = bfs(idx(clamp(cx, 0, W - 1), clamp(cy, 0, H - 1)), i => S.ter[i] !== WATER, 30) ; if (p && p.length) { const i = p[p.length - 1]; cx = i % W; cy = (i / W) | 0; }
+          if (S.ter[idx(clamp(cx, 0, W - 1), clamp(cy, 0, H - 1))] === WATER) { cx = S.camp.x; cy = S.camp.y; }
+          foundNation(grp, { x: cx, y: cy });
+        }
+      }
+    }
+  }
+  for (const id in S.nats) {
+    const n = S.nats[id]; if (!n.alive) continue;
+    const ms = members(n);
+    if (!ms.length) { n.alive = false; ev('nation', `${n.name} faded into history.`, []); continue; }
+    n.peak = Math.max(n.peak, ms.length);
+    if (!n.leader || !byId[n.leader] || !byId[n.leader].alive || byId[n.leader].nat !== n.id || S.t >= n.nextElection) election(n);
+    const hall = n.bld.some(b => S.bld[b] && S.bld[b].type === 'hall' && S.bld[b].done);
+    if (S.t - n.lastLaw > YEAR * (hall ? 1.2 : 1.8) && R() < 0.1) proposeLaw(n);
+    if (n.store.f > natCap(n)) n.store.f = natCap(n);
+  }
+}
+function politics() {
+  // secession
+  for (const id in S.nats) {
+    const n = S.nats[id]; if (!n.alive) continue;
+    const ad = adults(n); const L = byId[n.leader]; if (!L || ad.length < 12 || Object.values(S.nats).filter(x => x.alive).length >= 4) continue;
+    const unhappy = ad.filter(c => c !== L && c.partner !== L.id && !L.kids.includes(c.id) && aff(c, L) < 0.1 && simil(c, L) < 0.8 && (c.tr.agg + c.tr.amb + c.tr.cur) / 3 > 0.33);
+    for (const c of unhappy) {
+      const grp = [c].concat(unhappy.filter(o => o !== c && aff(c, o) > 0.03));
+      if (grp.length >= 4 && grp.length <= ad.length - 3) {
+        let site = null;
+        for (let k = 0; k < 40 && !site; k++) { const x = 4 + Math.floor(R() * (W - 8)), y = 3 + Math.floor(R() * (H - 6)); const dx = x - n.cap.x, dy = y - n.cap.y;
+          if (dx * dx + dy * dy < 160 || S.ter[idx(x, y)] === WATER) continue; if (!bfs(idx(n.cap.x, n.cap.y), i => i === idx(x, y), 90)) continue;
+          let ok = true; for (const o in S.nats) { const m = S.nats[o]; if (m.alive && m !== n) { const ex = x - m.cap.x, ey = y - m.cap.y; if (ex * ex + ey * ey < 100) ok = false; } } if (ok) site = { x, y }; }
+        if (!site) break;
+        const fam = new Set(); for (const g of grp) { fam.add(g); const hh = hhOf(g); if (hh) for (const k of hh.kids) { const kk = byId[k]; if (kk && kk.alive && ageOf(kk) < 16) fam.add(kk); } const p = byId[g.partner]; if (p && p.alive && aff(p, L) < 0.2) fam.add(p); }
+        const list = [...fam];
+        for (const g of list) { const hh = hhOf(g); if (hh && hh.home && S.bld[hh.home]) { const b = S.bld[hh.home]; const dx = b.x - site.x, dy = b.y - site.y; if (dx * dx + dy * dy > 64) { b.gone = true; hh.home = 0; hh.plan = 0; } } }
+        for (const g of list) g.nat = 0;
+        ev('nation', `${grp.length} citizens, unhappy with ${L.name}, left ${n.short} to start anew.`, grp.map(g => g.id));
+        const nn = foundNation(grp, site);
+        for (const g of list) g.nat = nn.id;
+        n.rel[nn.id] = -0.2; nn.rel[n.id] = -0.2;
+        break;
+      }
+    }
+  }
+  // diplomacy
+  const ns = Object.values(S.nats).filter(n => n.alive);
+  for (const a of ns) for (const b of ns) {
+    if (a.id >= b.id) continue;
+    const ma = members(a), mb = members(b); let s = 0, k = 0;
+    for (const x of ma) for (const y of mb) { s += aff(x, y) + aff(y, x); k += 2; }
+    const tgt = k ? s / k : 0;
+    let rel = (a.rel[b.id] || 0); rel += (tgt * 1.6 - rel) * 0.3;
+    if (hasLaw(a, 'borders') || hasLaw(b, 'borders')) rel -= 0.08;
+    if (hasLaw(a, 'market') && hasLaw(b, 'market')) rel += 0.05;
+    const L1 = byId[a.leader], L2 = byId[b.leader];
+    if (L1 && L2) rel += (aff(L1, L2) + aff(L2, L1)) * 0.05 - (L1.tr.agg + L2.tr.agg) * 0.03 + (L1.tr.coop + L2.tr.coop) * 0.02;
+    rel = r3(clamp(rel, -1, 1)); a.rel[b.id] = b.rel[a.id] = rel;
+    const was = a.ties[b.id] || 'neutral';
+    let now = was;
+    if (rel > 0.3) now = 'allied'; else if (rel < -0.25) now = 'rivals'; else if ((was === 'allied' && rel < 0.15) || (was === 'rivals' && rel > -0.1)) now = 'neutral';
+    if (now !== was) {
+      a.ties[b.id] = b.ties[a.id] = now;
+      if (now === 'allied') ev('diplomacy', `${a.short} and ${b.short} signed a pact of friendship.`, [a.leader, b.leader]);
+      else if (now === 'rivals') ev('diplomacy', `Rivalry grew between ${a.short} and ${b.short} over land and forests.`, [a.leader, b.leader]);
+      else ev('diplomacy', was === 'rivals' ? `${a.short} and ${b.short} held peace talks and calmed their rivalry.` : `The pact between ${a.short} and ${b.short} lapsed.`, [a.leader, b.leader]);
+    } else if (now === 'rivals' && R() < 0.15) ev('diplomacy', `${a.short} and ${b.short} argued over the ${pick(['eastern forest', 'river crossing', 'stone hills', 'northern fields'])}. No one was hurt.`, [a.leader, b.leader]);
+  }
+}
+
+/* ---------- world step ---------- */
+function regrow() {
+  const s = season();
+  const fr = s === 3 ? 0 : s === 0 ? 0.3 : 0.2, fw = 0.08, fs = 0.015, ff = s === 3 ? 0.1 : 0.25;
+  for (let i = 0; i < N; i++) { const t = S.ter[i];
+    if (t === FIELD && S.res[i] < 10) S.res[i] = r2(Math.min(10, S.res[i] + fr));
+    else if (t === FOREST && S.res[i] < 20) S.res[i] = r2(Math.min(20, S.res[i] + fw));
+    else if (t === STONE && S.res[i] < 30) S.res[i] = r2(Math.min(30, S.res[i] + fs));
+    else if (t === WATER && S.res[i] < 8) S.res[i] = r2(Math.min(8, S.res[i] + ff)); }
+  // spoilage
+  const sp = s === 1 ? 0.985 : 0.995;
+  const spoil = st => { st.f = r2(st.f * sp); };
+  for (const id in S.hh) spoil(S.hh[id].store);
+  spoil(S.camp.store);
+  for (const id in S.nats) { const n = S.nats[id]; if (!n.bld.some(b => S.bld[b] && S.bld[b].type === 'granary' && S.bld[b].done)) spoil(n.store); }
+}
+function snapshotHist() { const al = alive(); S.hist.push({ t: S.t, p: al.length, n: Object.values(S.nats).filter(n => n.alive).length, g: al.reduce((m, c) => Math.max(m, c.gen), 0) });
+  if (S.hist.length > 300) S.hist = S.hist.filter((h, i) => i % 2 === 0 || i > S.hist.length - 40); }
+function prune() {
+  const dead = S.cits.filter(c => !c.alive);
+  if (dead.length > 220) { const drop = new Set(dead.slice(0, dead.length - 200).map(c => c.id)); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
+  for (const c of S.cits) if (c.alive) for (const k in c.rel) if (!byId[k] || !byId[k].alive) delete c.rel[k];
+  for (const id in S.hh) { const h = S.hh[id]; h.kids = h.kids.filter(k => byId[k] && byId[k].alive); if (!h.members.length && !h.kids.length) { if (h.home && S.bld[h.home]) S.bld[h.home].gone = true; delete S.hh[id]; } }
+  for (const id in S.bld) { const b = S.bld[id]; if (b.gone && S.t - b.at > YEAR * 3) delete S.bld[id]; if (!b.done && S.t - b.at > YEAR * 6 && b.type === 'home') delete S.bld[id]; }
+}
+function step() {
+  S.t++;
+  if (S.t % 10 === 0) regrow();
+  const list = S.cits.slice();
+  for (const c of list) {
+    if (!c.alive) continue;
+    const age = ageOf(c), child = age < 14, winter = season() === 3;
+    c.n.f = r2(Math.max(0, c.n.f - (child ? 0.33 : 0.42) * (winter ? 1.15 : 1)));
+    if (!(c.task && c.task.k === 'sleep')) c.n.e = r2(Math.max(0, c.n.e - 0.3));
+    c.n.s = r2(Math.max(0, c.n.s - 0.27));
+    c.hungry = c.n.f <= 0 ? c.hungry + 1 : 0;
+    if (c.n.f < 40 && c.inv.f > 0) { c.inv.f--; c.n.f = Math.min(100, c.n.f + 35); }
+    if (child && c.n.f < 45) feedChild(c);
+    const n = natOf(c); if (age >= 60 && c.n.f < 40 && hasLaw(n, 'elders') && n.store.f >= 1) { n.store.f -= 1; c.n.f = Math.min(100, c.n.f + 32); }
+    lifeChecks(c); if (!c.alive) continue;
+    if (age < 4) { if (!c.task || !c.path.length) { const p = byId[c.p[0]] && byId[c.p[0]].alive ? byId[c.p[0]] : null; const hh = hhOf(c); const b = hh && hh.home ? S.bld[hh.home] : null; const tgt = b && b.done ? b : p; if (tgt && R() < 0.3) { const x = clamp(tgt.x + Math.floor(R() * 3) - 1, 0, W - 1), y = clamp(tgt.y + Math.floor(R() * 3) - 1, 0, H - 1); if (S.ter[idx(x, y)] !== WATER) setPath(c, idx(x, y), 30); c.task = { k: 'wander' }; } } else moveStep(c); continue; }
+    if (c.task) runTask(c); else decide(c);
+  }
+  if (S.t % 10 === 0) births();
+  if (S.t % 20 === 0) nationChecks();
+  if (S.t % (YEAR / 2) === 0) politics();
+  if (S.t % (YEAR / 4) === 0) snapshotHist();
+  if (S.t % 120 === 0) prune();
+  if (S.t % YEAR === 0) { const y = yearOf(S.t); if (y % 5 === 0) { const ns = Object.values(S.nats).filter(n => n.alive); ev('misc', `Year ${y}: ${alive().length} people${ns.length ? ' in ' + ns.length + ' nation' + (ns.length > 1 ? 's' : '') : ''}.`, []); } }
+  if (!alive().length && !S.extinct) { S.extinct = true; ev('death', 'The last citizen is gone. The land is quiet.', []); }
+}
+function advance(state, n, hooks) { use(state); HK = hooks || {}; for (let i = 0; i < n; i++) step(); HK = {}; return state; }
+
+/* ---------- AI intents ---------- */
+const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest'];
+function applyIntents(state, list, untilTicks, meta) {
+  use(state);
+  let applied = 0;
+  for (const a of list || []) {
+    const c = byId[a.id]; if (!c || !c.alive) continue;
+    const say = (Array.isArray(a.say) ? a.say : a.say ? [a.say] : []).map(s => String(s).replace(/\s+/g, ' ').trim().slice(0, 90)).filter(Boolean).slice(0, 3);
+    const laws = {}; if (a.laws && typeof a.laws === 'object') for (const k in a.laws) if (LAWS[k]) laws[k] = a.laws[k] > 0 ? 1 : -1;
+    c.ai = { goal: GOALS.includes(a.goal) ? a.goal : '', talk: byId[a.talk] && a.talk !== c.id ? +a.talk : 0, say, reply: a.reply ? String(a.reply).slice(0, 70) : '',
+      pair: byId[a.pair] && a.pair !== c.id ? +a.pair : 0, vote: byId[a.vote] ? +a.vote : 0, laws, propose: LAWS[a.propose] ? a.propose : '', until: S.t + untilTicks, think: a.think ? String(a.think).slice(0, 120) : '' };
+    applied++;
+  }
+  S.ai = Object.assign(S.ai || {}, meta || {}, { applied, at: S.t });
+  return applied;
+}
+/* compact view of the world for the model */
+function brief(state) {
+  use(state);
+  const al = alive();
+  const nats = Object.values(S.nats).filter(n => n.alive).map(n => ({ id: n.id, name: n.name, leader: n.leader, laws: n.laws.map(l => l.id), pop: members(n).length, store_food: Math.round(n.store.f), election_in_years: r2((n.nextElection - S.t) / YEAR), ties: n.ties }));
+  const cits = al.filter(c => ageOf(c) >= 12).map(c => {
+    const rel = Object.entries(c.rel).filter(([k]) => byId[k] && byId[k].alive).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `${k}:${v.toFixed(2)}`).join(' ');
+    const hh = hhOf(c);
+    return `${c.id}|${c.name}|age ${Math.floor(ageOf(c))}|tr c${c.tr.coop.toFixed(1)} a${c.tr.amb.toFixed(1)} u${c.tr.cur.toFixed(1)} g${c.tr.agg.toFixed(1)} k${c.tr.gen.toFixed(1)}|needs f${Math.round(c.n.f)} e${Math.round(c.n.e)} s${Math.round(c.n.s)}|nat ${c.nat || '-'}|partner ${c.partner || '-'}|kids ${c.kids.filter(k => byId[k] && byId[k].alive).length}|home ${hh && hh.home ? 'yes' : 'no'}|rel ${rel}`;
+  });
+  return { year: yearOf(S.t), season: SEASONS[season()], population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name])), citizens: cits,
+    recent: S.events.slice(-8).map(e => e.text) };
+}
+function summary(state) {
+  use(state);
+  const al = alive(), ns = Object.values(S.nats);
+  return { year: yearOf(S.t), t: S.t, pop: al.length, births: S.stats.births, deaths: S.stats.deaths, households: S.stats.households, gens: al.reduce((m, c) => Math.max(m, c.gen), 0),
+    nations: ns.filter(n => n.alive).map(n => ({ name: n.name, leader: (byId[n.leader] || {}).name, laws: n.laws.map(l => LAWS[l.id].name), pop: members(n).length, ties: n.ties })), fallen: ns.filter(n => !n.alive).map(n => n.name), laws: S.stats.laws, elections: S.stats.elections };
+}
+
+const TICK_MS = 3000; // live worlds: one tick per 3 real seconds (a year is 12 minutes)
+const API = { TICK_MS, W, H, N, YEAR, SEASON, CAP, WATER, GRASS, FIELD, FOREST, STONE, SEASONS, LAWS, BTYPES, GOALS, TR,
+  create, advance, applyIntents, brief, summary, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
+  byId: id => byId[id], members: n => members(n) };
+if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BN = API;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Bot Nation browser app: renders the shared live world (or a private sandbox) on a canvas. */
+(function () {
+'use strict';
+const BN = self.BN;
+const LIVE_URLS = ['https://raw.githubusercontent.com/Pga180/bot-nation/state/world.json', 'https://api.github.com/repos/Pga180/bot-nation/contents/world.json?ref=state'];
+const SB_KEY = 'botnation.sandbox.v1', PREF_KEY = 'botnation.prefs.v1';
+const SB_TICK = 500;           // sandbox 1x: one tick every half second
+const POLL_MS = 90000;
+const T = 16;                  // world px per tile
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const prefs = Object.assign({ mode: 'live', speed: 1 }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+
+let S = null, mode = prefs.mode, speed = prefs.speed, base = null, acc = 0, busy = false;
+let prev = {}, lastTickPerf = performance.now(), tickLen = BN.TICK_MS;
+let bubbles = [], talkLog = [], sel = 0, follow = false, liveOk = false, lastRev = 0, lastPoll = 0;
+let terrainCv = null, terrainAt = -999, terrainSeason = -1, terrainPop = -1, terrainNat = '';
+const cam = { x: 0, y: 0, z: 1, fit: 1 };
+let dirtyPanels = true, chronFilter = 'all', tab = 'chron';
+
+/* ---------- hooks from the engine ---------- */
+let quiet = false;
+const hooks = {
+  say(id, text, to) { if (quiet) return; const now = performance.now(); bubbles.push({ id, text, to, at: now }); if (bubbles.length > 40) bubbles.shift();
+    talkLog.push({ t: S.t, id, to, text }); if (talkLog.length > 150) talkLog.shift(); if (chronFilter === 'talk') dirtyPanels = true; },
+  ev(e) { if (quiet) return; addChron(e, true); dirtyPanels = true; if (/birth|nation|election|law|death|marriage/.test(e.type) && Math.random() < 0.5) toast(icon(e.type) + ' ' + e.text); },
+};
+function step(n) { for (const c of S.cits) if (c.alive) prev[c.id] = [c.x, c.y]; BN.advance(S, n || 1, hooks); lastTickPerf = performance.now(); }
+
+/* ---------- time ---------- */
+function liveTarget() { return base.t + Math.floor((Date.now() - base.real) / BN.TICK_MS); }
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!S || busy) return;
+  if (mode === 'live') {
+    tickLen = BN.TICK_MS;
+    const want = liveTarget();
+    if (want - S.t > 40) { catchUp(want - S.t, 'Syncing the live world…'); return; }
+    while (S.t < want) step(1);
+  } else if (speed > 0) {
+    tickLen = SB_TICK / speed;
+    acc += Math.min(now - (frame.last || now), 1000) ; 
+    let k = 0; while (acc >= tickLen && k < 30) { step(1); acc -= tickLen; k++; }
+    if (k >= 30) acc = 0;
+  }
+  frame.last = now;
+  draw(now);
+  if (dirtyPanels && (!frame.lp || now - frame.lp > 700)) { frame.lp = now; renderPanels(); }
+  if (mode === 'live' && Date.now() - lastPoll > POLL_MS) poll();
+  if (mode === 'sandbox' && (!frame.ls || now - frame.ls > 8000)) { frame.ls = now; saveSandbox(); }
+}
+function catchUp(n, title, after) {
+  busy = true; const total = n, before = snapshotCounts();
+  const evs = [];
+  const showAt = n > 200;
+  if (showAt) { $('#overlay').hidden = false; $('#ovTitle').textContent = title; $('#ovText').textContent = ''; $('#ovBtn').hidden = true; }
+  quiet = true;
+  const hk = { ev: e => evs.push(e) };
+  const chunk = () => {
+    const k = Math.min(n, 120); BN.advance(S, k, hk); n -= k;
+    if (showAt) $('#ovBar').style.width = Math.round(100 * (total - n) / total) + '%';
+    if (n > 0) return setTimeout(chunk, 0);
+    quiet = false; busy = false; prev = {}; lastTickPerf = performance.now(); acc = 0;
+    rebuildChron(); dirtyPanels = true; terrainAt = -999;
+    if (showAt) {
+      const a = snapshotCounts();
+      const yrs = (total / BN.YEAR).toFixed(1);
+      const imp = evs.filter(e => /nation|election|law|marriage|birth|death/.test(e.type)).slice(-4).map(e => '• ' + e.text).join('\n');
+      $('#ovTitle').textContent = mode === 'live' ? 'You are now live' : 'While you were away';
+      $('#ovText').innerText = `${yrs} years passed: ${a.births - before.births} born, ${a.deaths - before.deaths} died, ${a.laws - before.laws} laws passed.` + (imp ? '\n\n' + imp : '');
+      $('#ovBtn').hidden = false;
+    }
+    if (after) after();
+  };
+  chunk();
+}
+function snapshotCounts() { return Object.assign({}, S.stats); }
+
+/* ---------- live + sandbox ---------- */
+async function fetchLive() {
+  for (const u of LIVE_URLS) {
+    try {
+      const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'cb=' + Date.now(), { cache: 'no-store', headers: u.includes('api.github') ? { Accept: 'application/vnd.github.raw+json' } : {} });
+      if (r.ok) { const j = await r.json(); if (j && j.cits) return j; }
+    } catch (e) { /* try next */ }
+  }
+  return null;
+}
+async function startLive() {
+  mode = 'live'; prefs.mode = 'live'; savePrefs(); setModeUI();
+  $('#worldName').textContent = 'Connecting to the live world…';
+  const st = await fetchLive();
+  lastPoll = Date.now();
+  if (!st) { toast('Live world unreachable right now, so you are in your private sandbox.'); liveOk = false; return startSandbox(); }
+  liveOk = true; loadState(st); lastRev = st.rev || 0;
+  base = { t: S.t, real: S.realAt };
+  const due = liveTarget() - S.t;
+  if (due > 0) catchUp(due, 'Syncing the live world…');
+}
+async function poll() {
+  lastPoll = Date.now();
+  const st = await fetchLive(); if (!st || mode !== 'live' || busy) return;
+  if ((st.rev || 0) === lastRev || st.t > liveTarget() + 2) return;
+  lastRev = st.rev || 0;
+  const keepSel = sel;
+  S = st; BN.use(S); base = { t: S.t, real: S.realAt };
+  const due = liveTarget() - S.t; quiet = true; if (due > 0) BN.advance(S, due); quiet = false;
+  sel = keepSel; prev = {}; rebuildChron(); dirtyPanels = true; terrainAt = -999; setModeUI();
+}
+function startSandbox(fresh) {
+  mode = 'sandbox'; prefs.mode = 'sandbox'; savePrefs(); setModeUI();
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(SB_KEY) || 'null'); } catch (e) {}
+  if (fresh || !saved || !saved.state) { loadState(BN.create((Date.now() ^ (Math.random() * 1e9)) >>> 0, Date.now())); talkLog = []; saveSandbox(); toast('A new valley. Seven founders arrive.'); return; }
+  loadState(saved.state);
+  const away = Math.floor((Date.now() - saved.savedAt) / SB_TICK * Math.max(1, saved.speed || 1));
+  const n = Math.min(away, BN.YEAR * 2);
+  if (n > 20) catchUp(n, 'Catching up…', saveSandbox);
+}
+function saveSandbox() { if (mode !== 'sandbox' || !S || busy) return; try { localStorage.setItem(SB_KEY, JSON.stringify({ state: S, savedAt: Date.now(), speed })); } catch (e) {} }
+function loadState(st) { S = st; BN.use(S); prev = {}; bubbles = []; sel = 0; follow = false; terrainAt = -999; rebuildChron(); fitCam(); dirtyPanels = true; }
+function setModeUI() {
+  const live = mode === 'live';
+  $('#liveBox').hidden = !live; $('#speedBox').hidden = live; $('#newBtn').hidden = live;
+  $('#modeBtn').textContent = live ? 'Sandbox' : 'Live world';
+  $('#modeBtn').title = live ? 'Run your own private world with speed controls' : 'Watch the shared live world';
+  document.querySelectorAll('#speedBox button').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed));
+}
+
+/* ---------- map ---------- */
+const cv = $('#map'), ctx = cv.getContext('2d');
+function resize() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); cv.dpr = d; const z0 = cam.fit; computeFit(); if (cam.z === z0 || cam.z < cam.fit * 0.9) fitCam(); }
+function computeFit() { const r = cv.getBoundingClientRect(); cam.fit = Math.min(r.width / (BN.W * T), r.height / (BN.H * T)) * 0.98; }
+function fitCam() { computeFit(); const r = cv.getBoundingClientRect(); const cover = Math.max(r.width / (BN.W * T), r.height / (BN.H * T));
+  cam.z = cover / cam.fit > 1.35 ? cover : cam.fit; cam.x = BN.W * T / 2; cam.y = BN.H * T / 2;
+  if (S && cam.z > cam.fit) { const n = Object.values(S.nats).find(n => n.alive); const c = n ? n.cap : S.camp; cam.x = (c.x + 0.5) * T; cam.y = (c.y + 0.5) * T; } }
+function clampCam() { const r = cv.getBoundingClientRect(); const hw = r.width / 2 / cam.z, hh = r.height / 2 / cam.z;
+  const W = BN.W * T, H = BN.H * T; cam.x = W > hw * 2 ? Math.max(hw, Math.min(W - hw, cam.x)) : W / 2; cam.y = H > hh * 2 ? Math.max(hh, Math.min(H - hh, cam.y)) : H / 2; }
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263 + (S ? S.seed : 0)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function natColor(n) { return n.col[0]; }
+function territory() {
+  const own = new Int16Array(BN.N).fill(0), nats = Object.values(S.nats).filter(n => n.alive);
+  for (let y = 0; y < BN.H; y++) for (let x = 0; x < BN.W; x++) {
+    let best = 0, bd = 1e9;
+    for (const n of nats) { const pop = BN.members(n).length; const r = 4 + Math.sqrt(pop) * 1.7; const d = Math.hypot(x - n.cap.x, y - n.cap.y); if (d <= r && d / r < bd) { bd = d / r; best = n.id; } }
+    own[y * BN.W + x] = best;
+  }
+  return own;
+}
+function buildTerrain() {
+  const season = BN.seasonOf(S.t);
+  if (!terrainCv) { terrainCv = document.createElement('canvas'); }
+  terrainCv.width = BN.W * T; terrainCv.height = BN.H * T;
+  const g = terrainCv.getContext('2d');
+  const grass = ['#5d9c4a', '#6aa84f', '#b0924a', '#9fb3a2'][season], grass2 = ['#4f8e3f', '#5c9a44', '#a1833f', '#8ea392'][season];
+  const leaf = ['#2f7d43', '#2a7340', '#c0662b', '#3f6b55'][season];
+  for (let y = 0; y < BN.H; y++) for (let x = 0; x < BN.W; x++) {
+    const i = y * BN.W + x, t = S.ter[i], res = S.res[i], X = x * T, Y = y * T, h = hash(x, y);
+    if (t === BN.WATER) { g.fillStyle = h < 0.5 ? '#3b7dd8' : '#3878d0'; g.fillRect(X, Y, T, T); g.strokeStyle = '#7fb2f0aa'; g.lineWidth = 1; if (h > 0.55) { g.beginPath(); g.moveTo(X + 3, Y + 8 + h * 4); g.quadraticCurveTo(X + 8, Y + 5 + h * 4, X + 13, Y + 8 + h * 4); g.stroke(); } continue; }
+    g.fillStyle = h < 0.5 ? grass : grass2; g.fillRect(X, Y, T, T);
+    if (t === BN.GRASS && h > 0.8) { g.fillStyle = '#ffffff22'; g.fillRect(X + h * 10, Y + 4 + h * 6, 2, 2); }
+    if (t === BN.FIELD) { const full = Math.min(1, res / 8); g.fillStyle = season === 3 ? '#a08c6c' : full > 0.25 ? `rgb(${205 + full * 30 | 0},${170 + full * 30 | 0},${70 - full * 20 | 0})` : '#8a6d45'; g.fillRect(X + 1, Y + 1, T - 2, T - 2); g.strokeStyle = '#00000026'; g.beginPath(); for (let k = 3; k < T; k += 4) { g.moveTo(X + 2, Y + k); g.lineTo(X + T - 2, Y + k); } g.stroke(); }
+    if (t === BN.FOREST) { const trees = Math.max(1, Math.round(Math.min(1, res / 16) * 3)); for (let k = 0; k < trees; k++) { const tx = X + 4 + hash(x + k, y * 3) * 8, ty = Y + 5 + hash(x * 5, y + k) * 7; g.fillStyle = '#00000033'; g.beginPath(); g.ellipse(tx + 1, ty + 5, 4, 2, 0, 0, 7); g.fill(); g.fillStyle = leaf; g.beginPath(); g.arc(tx, ty, 4.5, 0, 7); g.fill(); g.fillStyle = '#ffffff1a'; g.beginPath(); g.arc(tx - 1.5, ty - 1.5, 2, 0, 7); g.fill(); } if (res < 2) { g.fillStyle = '#6b4a2b'; g.fillRect(X + 6, Y + 8, 4, 3); } }
+    if (t === BN.STONE) { g.fillStyle = h < 0.5 ? '#8f9488' : '#969a8e'; g.fillRect(X, Y, T, T); if (h < 0.45) { if (season === 3) { g.fillStyle = '#ffffff1c'; g.fillRect(X, Y, T, T); } continue; } const full = Math.min(1, res / 25); g.fillStyle = '#6f737d'; g.beginPath(); g.moveTo(X + 2, Y + 14); g.lineTo(X + 6, Y + 4 + (1 - full) * 5); g.lineTo(X + 10, Y + 9); g.lineTo(X + 14, Y + 14); g.fill(); g.fillStyle = '#a9acb6'; g.beginPath(); g.moveTo(X + 6, Y + 4 + (1 - full) * 5); g.lineTo(X + 8, Y + 8); g.lineTo(X + 5, Y + 10); g.fill(); }
+    if (season === 3 && t !== BN.STONE) { g.fillStyle = '#ffffff1c'; g.fillRect(X, Y, T, T); }
+  }
+  // territory
+  const own = territory(), nats = S.nats;
+  for (let y = 0; y < BN.H; y++) for (let x = 0; x < BN.W; x++) {
+    const o = own[y * BN.W + x]; if (!o) continue; const c = natColor(nats[o]);
+    g.fillStyle = c + '24'; g.fillRect(x * T, y * T, T, T);
+    g.strokeStyle = c + 'cc'; g.lineWidth = 2; g.setLineDash([4, 3]);
+    const nb = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= BN.W || ny >= BN.H ? 0 : own[ny * BN.W + nx]; };
+    g.beginPath();
+    if (nb(-1, 0) !== o) { g.moveTo(x * T, y * T); g.lineTo(x * T, y * T + T); }
+    if (nb(1, 0) !== o) { g.moveTo(x * T + T, y * T); g.lineTo(x * T + T, y * T + T); }
+    if (nb(0, -1) !== o) { g.moveTo(x * T, y * T); g.lineTo(x * T + T, y * T); }
+    if (nb(0, 1) !== o) { g.moveTo(x * T, y * T + T); g.lineTo(x * T + T, y * T + T); }
+    g.stroke(); g.setLineDash([]);
+  }
+  terrainAt = S.t; terrainSeason = season;
+}
+function drawBuilding(g, b, s) {
+  const X = b.x * T, Y = b.y * T;
+  const owner = b.owner.split(':'), isHome = b.type === 'home';
+  const col = isHome ? ((S.hh[owner[1]] || {}).col || '#ccc') : ((S.nats[owner[1]] || {}).col || ['#ccc'])[0];
+  g.save(); g.translate(X + T / 2, Y + T / 2);
+  if (!b.done) {
+    g.strokeStyle = '#f4e3c1'; g.lineWidth = 1.2; g.setLineDash([2, 2]); g.strokeRect(-7, -7, 14, 14); g.setLineDash([]);
+    const p = Math.min(1, (b.have.w + b.have.s) / Math.max(1, b.need.w + b.need.s) * 0.5 + b.work / b.workNeed * 0.5);
+    g.fillStyle = '#0008'; g.fillRect(-7, 8, 14, 3); g.fillStyle = '#ffc914'; g.fillRect(-7, 8, 14 * p, 3);
+    g.restore(); return;
+  }
+  g.fillStyle = '#0000004d'; g.beginPath(); g.ellipse(1, 7, 8, 2.6, 0, 0, 7); g.fill();
+  const roof = (w, h, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(-w - 1, -h + 6); g.lineTo(0, -h - 2); g.lineTo(w + 1, -h + 6); g.fill(); };
+  if (isHome) { g.fillStyle = '#efe4cf'; g.fillRect(-5, -1, 10, 7); roof(5, 5, col); g.fillStyle = '#6b4a2b'; g.fillRect(-1.3, 2, 2.6, 4); }
+  else if (b.type === 'hall') { g.fillStyle = '#e9dfcc'; g.fillRect(-7, -3, 14, 10); roof(7, 7, '#7a4b33'); g.fillStyle = '#8a7a66'; for (let k = -5; k <= 5; k += 3.3) g.fillRect(k, -2, 1.4, 8); g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, -16); g.stroke(); g.fillStyle = col; g.fillRect(0, -16, 6, 4); }
+  else if (b.type === 'granary') { g.fillStyle = '#d6b15e'; g.fillRect(-5, -4, 10, 11); g.fillStyle = '#9b6b2f'; g.beginPath(); g.arc(0, -4, 5, Math.PI, 0); g.fill(); }
+  else if (b.type === 'school') { g.fillStyle = '#f0e6d2'; g.fillRect(-7, -2, 14, 9); roof(7, 6, '#3c6e9f'); g.fillStyle = '#ffc914'; g.beginPath(); g.arc(0, -1, 1.8, 0, 7); g.fill(); }
+  else if (b.type === 'market') { g.fillStyle = '#8b5a33'; g.fillRect(-7, 0, 14, 6); for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#fff' : col; g.fillRect(-7 + k * 3.5, -5, 3.5, 5); } }
+  else if (b.type === 'monument') { g.fillStyle = '#c9ccd6'; g.beginPath(); g.moveTo(-3, 7); g.lineTo(-1.5, -12); g.lineTo(1.5, -12); g.lineTo(3, 7); g.fill(); g.fillStyle = col; g.fillRect(-5, 5, 10, 3); }
+  g.restore();
+}
+function drawBot(g, x, y, s, c, opts) {
+  const child = BN.ageOf(c) < 16, old = BN.ageOf(c) > 55;
+  const k = s * (child ? 0.62 : 0.86);
+  g.save(); g.translate(x, y);
+  g.fillStyle = '#00000055'; g.beginPath(); g.ellipse(0, k * 0.55, k * 0.45, k * 0.15, 0, 0, 7); g.fill();
+  const bob = opts && opts.bob ? opts.bob : 0;
+  g.translate(0, bob);
+  if (opts && opts.sel) { g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, k * 0.08); g.beginPath(); g.arc(0, 0, k * 0.78, 0, 7); g.stroke(); }
+  g.strokeStyle = old ? '#bbb' : '#ddd'; g.lineWidth = Math.max(1, k * 0.07); g.beginPath(); g.moveTo(0, -k * 0.42); g.lineTo(0, -k * 0.62); g.stroke();
+  g.fillStyle = opts && opts.tip ? opts.tip : '#ff4d4d'; g.beginPath(); g.arc(0, -k * 0.65, k * 0.09, 0, 7); g.fill();
+  const w = k * 0.86, h = k * 0.76, r = k * 0.24;
+  g.fillStyle = c.col; g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -h / 2 - k * 0.05, w, h, r) : g.rect(-w / 2, -h / 2 - k * 0.05, w, h); g.fill();
+  g.fillStyle = '#ffffff30'; g.fillRect(-w / 2 + r * 0.5, -h / 2 - k * 0.02, w - r, h * 0.18);
+  g.fillStyle = '#11151c'; const ey = -k * 0.06, ex = w * 0.22, er = Math.max(0.8, k * 0.075);
+  g.beginPath(); g.arc(-ex, ey, er, 0, 7); g.arc(ex, ey, er, 0, 7); g.fill();
+  if (opts && opts.leader) { g.fillStyle = '#ffc914'; g.strokeStyle = '#8a6a00'; g.lineWidth = 0.6; const cy = -k * 0.75, cw = k * 0.5; g.beginPath(); g.moveTo(-cw / 2, cy); g.lineTo(-cw / 2, cy - k * 0.22); g.lineTo(-cw / 4, cy - k * 0.1); g.lineTo(0, cy - k * 0.28); g.lineTo(cw / 4, cy - k * 0.1); g.lineTo(cw / 2, cy - k * 0.22); g.lineTo(cw / 2, cy); g.closePath(); g.fill(); g.stroke(); }
+  if (opts && opts.carry) { g.fillStyle = opts.carry; g.beginPath(); g.arc(w * 0.5, k * 0.2, k * 0.12, 0, 7); g.fill(); }
+  g.restore();
+}
+function leaderSet() { const s = new Set(); for (const id in S.nats) { const n = S.nats[id]; if (n.alive && n.leader) s.add(n.leader); } return s; }
+function posOf(c, f) { const p = prev[c.id]; if (!p) return [c.x, c.y]; return [p[0] + (c.x - p[0]) * f, p[1] + (c.y - p[1]) * f]; }
+function wrapText(g, text, maxW) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 3); }
+function draw(now) {
+  const W = cv.width, H = cv.height, d = cv.dpr || 1;
+  if (S.t - terrainAt >= 30 || BN.seasonOf(S.t) !== terrainSeason) buildTerrain();
+  const f = Math.max(0, Math.min(1, (now - lastTickPerf) / Math.max(16, tickLen)));
+  if (follow && sel) { const c = BN.byId(sel); if (c && c.alive) { const [px, py] = posOf(c, f); cam.x += ((px + 0.5) * T - cam.x) * 0.08; cam.y += ((py + 0.5) * T - cam.y) * 0.08; } }
+  clampCam();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0e13'; ctx.fillRect(0, 0, W, H);
+  const z = cam.z * d;
+  ctx.setTransform(z, 0, 0, z, W / 2 - cam.x * z, H / 2 - cam.y * z);
+  ctx.imageSmoothingEnabled = cam.z < 2;
+  ctx.drawImage(terrainCv, 0, 0);
+  for (const id in S.bld) { const b = S.bld[id]; if (!b.gone) drawBuilding(ctx, b); }
+  // nation banners at capitals
+  for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; ctx.save(); ctx.font = '600 7px system-ui'; ctx.textAlign = 'center'; const tx = n.cap.x * T + T / 2, ty = n.cap.y * T - 12; const w = ctx.measureText(n.short).width + 8; ctx.fillStyle = '#11151cc0'; ctx.fillRect(tx - w / 2, ty - 7, w, 10); ctx.fillStyle = n.col[0]; ctx.fillRect(tx - w / 2, ty - 7, 2, 10); ctx.fillStyle = '#fff'; ctx.fillText(n.short, tx, ty + 1); ctx.restore(); }
+  const L = leaderSet(), al = S.cits.filter(c => c.alive);
+  const pos = {};
+  al.sort((a, b) => a.y - b.y);
+  for (const c of al) {
+    const [px, py] = posOf(c, f); const sx = (px + 0.5) * T, sy = (py + 0.5) * T; pos[c.id] = [sx, sy];
+    const moving = prev[c.id] && (prev[c.id][0] !== c.x || prev[c.id][1] !== c.y);
+    const inv = c.inv.f + c.inv.w + c.inv.s;
+    drawBot(ctx, sx, sy, T, c, { sel: c.id === sel, leader: L.has(c.id), bob: moving ? -Math.abs(Math.sin(now / 90 + c.id)) * 1.2 : 0, carry: inv > 0 ? (c.inv.f >= c.inv.w && c.inv.f >= c.inv.s ? '#ffd166' : c.inv.w >= c.inv.s ? '#8b5a33' : '#c9ccd6') : '', tip: c.ai && c.ai.until >= S.t ? '#a78bfa' : '#ff4d4d' });
+  }
+  // names when zoomed in
+  if (cam.z * T >= 30 || sel) { ctx.font = '600 5.5px system-ui'; ctx.textAlign = 'center'; for (const c of al) { if (!(cam.z * T >= 30 || c.id === sel)) continue; const [sx, sy] = pos[c.id]; ctx.fillStyle = '#000a'; ctx.fillText(c.name, sx + 0.4, sy + 11.4); ctx.fillStyle = '#fff'; ctx.fillText(c.name, sx, sy + 11); } }
+  // bubbles (screen space so they stay readable)
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  const life = mode === 'live' ? 7000 : Math.max(1800, 6000 / Math.sqrt(Math.max(1, speed)));
+  bubbles = bubbles.filter(b => now - b.at < life);
+  const latest = {}; for (const b of bubbles) latest[b.id] = b;
+  const show = Object.values(latest).filter(b => pos[b.id]).sort((a, b) => (b.id === sel) - (a.id === sel) || b.at - a.at).slice(0, 7);
+  ctx.font = '500 12px system-ui'; const placed = [];
+  const r = cv.getBoundingClientRect();
+  for (const b of show) {
+    const [wx, wy] = pos[b.id]; let x = r.width / 2 + (wx - cam.x) * cam.z, y = r.height / 2 + (wy - cam.y) * cam.z - T * cam.z * 0.62 - 6;
+    if (x < -50 || y < -50 || x > r.width + 50 || y > r.height + 80) continue;
+    const lines = wrapText(ctx, b.text, 150), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 16, bh = lines.length * 15 + 8;
+    let bx = Math.max(4, Math.min(r.width - bw - 4, x - bw / 2)), by = y - bh;
+    for (const p of placed) if (bx < p[0] + p[2] && bx + bw > p[0] && by < p[1] + p[3] && by + bh > p[1]) by = p[1] - bh - 4;
+    placed.push([bx, by, bw, bh]);
+    const age = (now - b.at) / life, a = age < 0.08 ? age / 0.08 : age > 0.85 ? (1 - age) / 0.15 : 1;
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.fillStyle = '#00000040'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx + 1, by + 2, bw, bh, 9) : ctx.rect(bx + 1, by + 2, bw, bh); ctx.fill();
+    ctx.fillStyle = b.id === sel ? '#fff6d6' : '#ffffff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 9) : ctx.rect(bx, by, bw, bh); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(Math.max(bx + 8, Math.min(bx + bw - 8, x)) - 5, by + bh - 0.5); ctx.lineTo(x, by + bh + 6); ctx.lineTo(Math.max(bx + 8, Math.min(bx + bw - 8, x)) + 5, by + bh - 0.5); ctx.fill();
+    const c = BN.byId(b.id); ctx.fillStyle = c ? c.col : '#000'; ctx.fillRect(bx, by + 6, 3, bh - 12);
+    ctx.fillStyle = '#1b1f27'; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, bx + 9, by + 16 + i * 15));
+    ctx.globalAlpha = 1;
+  }
+  updateHeader();
+}
+
+/* ---------- input ---------- */
+const ptrs = new Map(); let dragged = false, pinch0 = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); dragged = false; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; } });
+cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; const dd = Math.hypot(a.x - b.x, a.y - b.y); cam.z = Math.max(cam.fit * 0.9, Math.min(5, pinch0.z * dd / pinch0.d)); dragged = true; return; }
+  if (Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0) > 6) { dragged = true; follow = false; cv.classList.add('drag'); }
+  if (dragged) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; } });
+const up = e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); cv.classList.remove('drag'); if (ptrs.size < 2) pinch0 = null; if (p && !dragged) pick(e); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch0 = null; });
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); const mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2; const wx = cam.x + mx / cam.z, wy = cam.y + my / cam.z;
+  cam.z = Math.max(cam.fit * 0.9, Math.min(5, cam.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.x = wx - mx / cam.z; cam.y = wy - my / cam.z; }, { passive: false });
+function pick(e) {
+  const r = cv.getBoundingClientRect(); const wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z;
+  let best = 0, bd = Math.max(14, 22 / cam.z);
+  for (const c of S.cits) { if (!c.alive) continue; const d = Math.hypot((c.x + 0.5) * T - wx, (c.y + 0.5) * T - wy); if (d < bd) { bd = d; best = c.id; } }
+  if (best) select(best, true);
+}
+function select(id, fromMap) { sel = id; follow = false; setTab('cit'); dirtyPanels = true; renderPanels();
+  if (!fromMap) { const c = BN.byId(id); if (c && c.alive) { cam.x = (c.x + 0.5) * T; cam.y = (c.y + 0.5) * T; if (cam.z < cam.fit * 1.8) cam.z = cam.fit * 1.8; } } }
+$('#zin').onclick = () => { cam.z = Math.min(5, cam.z * 1.3); };
+$('#zout').onclick = () => { cam.z = Math.max(cam.fit * 0.9, cam.z / 1.3); };
+$('#zfit').onclick = () => { follow = false; fitCam(); };
+
+/* ---------- chronicle ---------- */
+const ICONS = { birth: '🍼', marriage: '🏡', death: '🕯️', age: '🎓', nation: '🏛️', election: '🗳️', law: '📜', diplomacy: '🤝', crime: '⚖️', build: '🔨', trade: '⚖', misc: '✨', talk: '💬' };
+const icon = t => ICONS[t] || '•';
+const GROUP = { birth: 'life', marriage: 'life', death: 'life', age: 'life', nation: 'pol', election: 'pol', law: 'pol', diplomacy: 'pol', crime: 'pol', build: 'work', trade: 'work', misc: 'work' };
+function when(t) { return `Year ${BN.yearOf(t)} · ${BN.SEASONS[BN.seasonOf(t)]}`; }
+function chronItem(e, isNew) {
+  const li = el('li', isNew ? 'new' : '');
+  li.innerHTML = `<span class="ic">${icon(e.type)}</span><span class="tx"><span>${esc(e.text)}</span><div class="tm">${when(e.t)}</div></span>`;
+  if (e.ids && e.ids.length) li.onclick = () => select(e.ids[0]);
+  return li;
+}
+function addChron(e, isNew) {
+  if (chronFilter === 'talk' || (chronFilter !== 'all' && GROUP[e.type] !== chronFilter)) return;
+  const ol = $('#chron'); ol.prepend(chronItem(e, isNew)); while (ol.children.length > 250) ol.lastChild.remove();
+}
+function rebuildChron() {
+  const ol = $('#chron'); ol.innerHTML = '';
+  if (chronFilter === 'talk') {
+    const items = talkLog.slice(-120).reverse();
+    if (!items.length) { ol.innerHTML = '<div class="empty">Conversations will show up here as bots talk.</div>'; return; }
+    for (const m of items) { const c = BN.byId(m.id), to = m.to ? BN.byId(m.to) : null; const li = el('li'); li.innerHTML = `<span class="ic" style="background:${c ? c.col : '#333'}33">💬</span><span class="tx"><b>${esc(c ? c.name : '?')}</b>${to ? ' to ' + esc(to.name) : ''}: “${esc(m.text)}”<div class="tm">${when(m.t)}</div></span>`; li.onclick = () => select(m.id); ol.append(li); }
+    return;
+  }
+  const evs = S.events.filter(e => chronFilter === 'all' || GROUP[e.type] === chronFilter).slice(-250).reverse();
+  for (const e of evs) ol.append(chronItem(e, false));
+  if (!evs.length) ol.innerHTML = '<div class="empty">Nothing yet. Give it a moment.</div>';
+}
+$('#filters').onclick = e => { const b = e.target.closest('button'); if (!b) return; chronFilter = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); rebuildChron(); };
+
+/* ---------- panels ---------- */
+function setTab(t) { tab = t; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); dirtyPanels = true; }
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { setTab(b.dataset.tab); renderPanels(); } };
+function who(c, extra) { if (!c) return ''; return `<span class="who ${c.alive ? '' : 'dead'}" data-id="${c.id}"><i class="dot" style="background:${c.col}"></i><span class="nm">${esc(c.name)}</span>${extra || ''}</span>`; }
+function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
+function renderPanels() {
+  if (!S) return; dirtyPanels = false;
+  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit();
+}
+function updateHeader() {
+  if (!S) return;
+  if (updateHeader.t === S.t && updateHeader.m === mode) return; updateHeader.t = S.t; updateHeader.m = mode;
+  const al = S.cits.filter(c => c.alive), nats = Object.values(S.nats).filter(n => n.alive);
+  $('#when').textContent = when(S.t);
+  $('#popChip').textContent = '👥 ' + al.length; $('#natChip').textContent = '🏛 ' + nats.length + (nats.length === 1 ? ' nation' : ' nations');
+  const ai = S.ai || {}, on = ai.mode === 'model' && ai.model;
+  $('#mindChip').textContent = on ? '🧠 ' + ai.model.replace(/-0309|-non-reasoning/g, '') : '🧠 scripted minds'; $('#mindChip').classList.toggle('on', !!on);
+  $('#worldName').textContent = (mode === 'live' ? 'Live shared world' : 'Your sandbox') + ' · seed ' + S.seed + (nats[0] ? ' · ' + nats.map(n => n.short).join(' / ') : '');
+  $('#liveBox').classList.toggle('off', !liveOk);
+}
+function renderCensus() {
+  const p = $('#p-census'), al = S.cits.filter(c => c.alive), st = S.stats;
+  const gens = {}; for (const c of al) gens[c.gen] = (gens[c.gen] || 0) + 1;
+  const kids = al.filter(c => BN.ageOf(c) < 16).length, elders = al.filter(c => BN.ageOf(c) >= 55).length;
+  const hist = S.hist.slice(); hist.push({ t: S.t, p: al.length, n: Object.values(S.nats).filter(n => n.alive).length });
+  const maxP = Math.max(10, ...hist.map(h => h.p)), t0 = hist[0] ? hist[0].t : 0, t1 = Math.max(t0 + 1, S.t);
+  const pts = hist.map(h => `${(h.t - t0) / (t1 - t0) * 300},${100 - h.p / maxP * 92}`).join(' ');
+  let html = `<div class="cards">
+    <div class="stat"><b>${al.length}</b><span>alive (cap ${BN.CAP})</span></div><div class="stat"><b>${st.births}</b><span>born</span></div><div class="stat"><b>${st.deaths}</b><span>died</span></div>
+    <div class="stat"><b>${Object.keys(gens).length ? Math.max(...Object.keys(gens).map(Number)) : 1}</b><span>generations</span></div><div class="stat"><b>${Object.values(S.hh).filter(h => h.members.some(id => (BN.byId(id) || {}).alive)).length}</b><span>households</span></div><div class="stat"><b>${kids}/${elders}</b><span>children / elders</span></div></div>
+    <h3>Population</h3><div class="chart"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#ffc914" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="0,100 ${pts} 300,100" fill="#ffc91422" stroke="none"/></svg><div class="muted" style="font-size:11px;display:flex;justify-content:space-between"><span>${when(t0)}</span><span>peak ${maxP}</span><span>now</span></div></div>
+    <h3>Generations alive</h3><div class="bars">${Object.keys(gens).sort((a, b) => a - b).map(g => `<span>Generation ${g}</span><span class="b"><i style="width:${gens[g] / al.length * 100}%;background:#29b6f6"></i></span><span>${gens[g]}</span>`).join('')}</div>
+    <h3>Family tree</h3><div class="tree">${familyTree()}</div>
+    <h3>Everyone alive</h3><div class="links">${al.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => who(c)).join('')}</div>`;
+  p.innerHTML = html; bindWho(p);
+}
+function familyTree() {
+  const founders = S.cits.filter(c => c.gen === 1);
+  const seen = new Set();
+  const node = (c, depth) => {
+    if (!c || seen.has(c.id) || depth > 8) return ''; seen.add(c.id);
+    const hhs = Object.values(S.hh).filter(h => h.members[0] === c.id);
+    const inner = hhs.map(h => { const p = BN.byId(h.members[1]); if (p) seen.add(p.id); const kids = h.kids.map(k => BN.byId(k)).filter(Boolean);
+      return `<li><span class="pair">⚭ ${p ? who(p) : ''} <span class="muted">${esc(h.name)}</span></span>${kids.length ? '<ul>' + kids.map(k => node(k, depth + 1)).join('') + '</ul>' : ''}</li>`; }).join('');
+    return `<li>${who(c, `<span class="muted" style="font-size:11px">${c.alive ? Math.floor(BN.ageOf(c)) + 'y' : ''}</span>`)}${inner ? '<ul>' + inner + '</ul>' : ''}</li>`;
+  };
+  const pruned = S.cits.length < S.nid - 1;
+  return '<ul>' + founders.map(c => node(c, 0)).join('') + '</ul>' + (pruned ? '<p class="muted" style="font-size:11px">Long-gone ancestors are pruned from the records to keep the world light.</p>' : '');
+}
+const SYMP = {
+  sun: '<circle cx="0" cy="0" r="5"/><g stroke-width="1.6">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line x1="0" y1="-7" x2="0" y2="-10" transform="rotate(${a})"/>`).join('') + '</g>',
+  star: '<polygon points="0,-9 2.6,-3 9,-2.8 4,1.6 5.6,8 0,4.4 -5.6,8 -4,1.6 -9,-2.8 -2.6,-3"/>',
+  tree: '<polygon points="0,-10 7,3 -7,3"/><rect x="-1.5" y="3" width="3" height="5"/>',
+  wave: '<path d="M-10 0 q2.5 -5 5 0 t5 0 t5 0 t5 0" fill="none" stroke-width="2.4"/><path d="M-10 5 q2.5 -5 5 0 t5 0 t5 0 t5 0" fill="none" stroke-width="2.4"/>',
+  mountain: '<polygon points="-10,7 -3,-6 1,0 4,-4 10,7"/>', circle: '<circle r="7" fill="none" stroke-width="2.6"/><circle r="2.6"/>',
+  diamond: '<polygon points="0,-9 7,0 0,9 -7,0"/>', crescent: '<path d="M3 -8 a9 9 0 1 0 0 16 a7 7 0 1 1 0 -16z"/>',
+};
+function flag(n) {
+  const [a, b, c] = n.col; let bg;
+  if (n.lay === 0) bg = `<rect width="60" height="40" fill="${a}"/><rect y="13.3" width="60" height="13.4" fill="${c}"/><rect y="26.7" width="60" height="13.3" fill="${b}"/>`;
+  else if (n.lay === 1) bg = `<rect width="60" height="40" fill="${a}"/><rect x="20" width="20" height="40" fill="${c}"/><rect x="40" width="20" height="40" fill="${b}"/>`;
+  else bg = `<rect width="60" height="40" fill="${a}"/><polygon points="0,40 60,0 60,40" fill="${b}"/><line x1="0" y1="40" x2="60" y2="0" stroke="${c}" stroke-width="5"/>`;
+  return `<svg viewBox="0 0 60 40">${bg}<g transform="translate(30 20)" fill="#11151c" stroke="#11151c">${SYMP[n.sym] || ''}</g></svg>`;
+}
+function renderNations() {
+  const p = $('#p-nations'), ns = Object.values(S.nats);
+  const alive = ns.filter(n => n.alive), fallen = ns.filter(n => !n.alive);
+  if (!alive.length) { p.innerHTML = '<div class="empty">No nation yet. When enough founders trust each other they will found one, usually within the first year or two.</div>'; return; }
+  p.innerHTML = alive.map(n => {
+    const L = BN.byId(n.leader), ms = BN.members(n);
+    const blds = n.bld.map(id => S.bld[id]).filter(b => b && !b.gone);
+    const ties = Object.entries(n.ties || {}).map(([id, t]) => S.nats[id] && S.nats[id].alive ? `<span class="tag ${t}">${t === 'allied' ? '🤝 allied with' : t === 'rivals' ? '⚔ rivals of' : '· neutral with'} ${esc(S.nats[id].short)}</span>` : '').join('');
+    const prevLeaders = n.leaders.slice(-5).reverse().map(l => BN.byId(l.id)).filter(Boolean);
+    return `<div class="nat"><div class="hd">${flag(n)}<div><b>${esc(n.name)}</b><small>${esc(n.gov)} · founded ${when(n.founded)} · ${ms.length} citizens</small></div></div>
+      <p style="margin:10px 0 4px">Leader: ${L ? who(L, ' 👑') : '<span class="muted">none</span>'} <span class="muted" style="font-size:12px">· next election ${when(n.nextElection)}</span></p>
+      ${ties ? '<div>' + ties + '</div>' : ''}
+      <h3>Laws</h3>${n.laws.length ? n.laws.map(l => { const d = BN.LAWS[l.id]; return `<div class="law"><span><b>${esc(d.name)}</b><br><small>${esc(d.desc)}</small></span><span class="tally">${l.yes}–${l.no}</span></div>`; }).join('') : '<p class="muted">No laws yet.</p>'}
+      <h3>Buildings</h3><p>${blds.length ? blds.map(b => `<span class="tag">${b.done ? '' : '🚧 '}${esc(BN.BTYPES[b.type].name)}</span>`).join('') : '<span class="muted">None yet</span>'}</p>
+      <h3>Recent votes</h3>${n.votes.slice(-4).reverse().map(v => `<div class="law"><span>${v.kind === 'election' ? '🗳️' : '📜'} ${esc(v.text)}</span><small>${when(v.t)}</small></div>`).join('') || '<p class="muted">None yet.</p>'}
+      <h3>Past leaders</h3><div class="links">${prevLeaders.map(c => who(c)).join('')}</div>
+      <h3>Citizens</h3><div class="links">${ms.map(c => who(c, c.id === n.leader ? ' 👑' : '')).join('')}</div></div>`;
+  }).join('') + (fallen.length ? `<h3>Fallen nations</h3><p class="muted">${fallen.map(n => esc(n.name)).join(', ')}</p>` : '');
+  bindWho(p);
+}
+const TASKS = { gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
+function renderCit() {
+  const p = $('#p-cit'); const c = sel ? BN.byId(sel) : null;
+  if (!c) { p.innerHTML = '<div class="empty">Tap a citizen on the map to see their life.</div>'; return; }
+  const age = Math.floor(BN.ageOf(c)), n = c.nat ? S.nats[c.nat] : null, hh = c.hh ? S.hh[c.hh] : null, partner = c.partner ? BN.byId(c.partner) : null;
+  const parents = c.p.map(id => BN.byId(id)).filter(Boolean), kids = c.kids.map(id => BN.byId(id)).filter(Boolean);
+  const isLeader = n && n.alive && n.leader === c.id;
+  const rel = Object.entries(c.rel).map(([id, v]) => [BN.byId(+id), v]).filter(([o]) => o && o.alive && o.id !== c.partner && !c.p.includes(o.id) && !c.kids.includes(o.id));
+  const friends = rel.filter(r => r[1] > 0.15).sort((a, b) => b[1] - a[1]).slice(0, 5), rivals = rel.filter(r => r[1] < -0.05).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  const bar = (lab, v, col) => `<span>${lab}</span><span class="b"><i style="width:${Math.max(2, Math.min(100, v))}%;background:${col}"></i></span><span>${Math.round(v)}</span>`;
+  const TRN = { coop: ['Cooperation', '#5bd08a'], amb: ['Ambition', '#ffc914'], cur: ['Curiosity', '#29b6f6'], agg: ['Aggression', '#ff6b6b'], gen: ['Generosity', '#ff7eb6'] };
+  const mind = c.ai && c.ai.until >= S.t;
+  const status = !c.alive ? `Died in ${when(c.died)} (${esc(c.cause || 'unknown')})` : c.task && TASKS[c.task.k] ? TASKS[c.task.k](c) : 'resting';
+  p.innerHTML = `<div class="prof"><div class="hd"><canvas id="ava" width="128" height="128"></canvas><div><h2>${esc(c.name)} ${isLeader ? '👑' : ''}</h2>
+    <div class="sub">${c.alive ? `Age ${age}` : 'Remembered'} · Generation ${c.gen} · ${n ? 'citizen of ' + esc(n.short) : 'no nation'}</div><div class="sub">Now: ${status}</div></div></div>
+    ${c.alive ? `<button class="btn ghost follow" id="followBtn">${follow ? 'Stop following' : '📍 Follow on map'}</button>` : ''}
+    <h3>Traits</h3><div class="bars">${BN.TR.map(k => bar(TRN[k][0], c.tr[k] * 100, TRN[k][1])).join('')}</div>
+    ${c.alive ? `<h3>Needs</h3><div class="bars">${bar('Food', c.n.f, '#ffd166')}${bar('Energy', c.n.e, '#29b6f6')}${bar('Company', c.n.s, '#b56cf0')}</div>` : ''}
+    <h3>Family</h3>
+    <p>${hh ? `<b>${esc(hh.name)}</b><br>` : ''}Partner: ${partner ? who(partner) : '<span class="muted">none</span>'}<br>Parents: ${parents.length ? parents.map(x => who(x)).join(' ') : `<span class="muted">${c.gen === 1 ? 'a founder' : 'not recorded'}</span>`}<br>Children: ${kids.length ? kids.map(x => who(x)).join(' ') : '<span class="muted">none</span>'}</p>
+    <h3>Friends &amp; rivals</h3><div class="links">${friends.map(([o, v]) => who(o, ` <span class="muted">+${v.toFixed(2)}</span>`)).join('') || '<span class="muted">no close friends yet</span>'}</div>
+    ${rivals.length ? `<div class="links" style="margin-top:6px">${rivals.map(([o, v]) => who(o, ` <span style="color:var(--bad)">${v.toFixed(2)}</span>`)).join('')}</div>` : ''}
+    <h3>Mind</h3><p class="muted">${mind ? `Plans come from the AI model (${esc((S.ai || {}).model || '')}). Goal: <b>${esc(c.ai.goal || 'free')}</b>${c.ai.think ? `. Thinking: “${esc(c.ai.think)}”` : ''}` : 'Following their own habits (scripted rules shaped by their traits).'}</p>
+    <h3>Recently said</h3>${c.said.slice().reverse().map(s => `<div class="said">“${esc(s.text)}”<small>${s.to && BN.byId(s.to) ? 'to ' + esc(BN.byId(s.to).name) + ' · ' : ''}${when(s.t)}</small></div>`).join('') || '<p class="muted">Nothing yet.</p>'}
+  </div>`;
+  const a = p.querySelector('#ava'); if (a) { const g = a.getContext('2d'); g.fillStyle = '#1c2330'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); drawBot(g, 64, 70, 96, c, { leader: isLeader, tip: mind ? '#a78bfa' : '#ff4d4d' }); }
+  const fb = p.querySelector('#followBtn'); if (fb) fb.onclick = () => { follow = !follow; if (follow && cam.z < cam.fit * 1.8) cam.z = cam.fit * 2.2; renderCit(); };
+  bindWho(p);
+}
+
+/* ---------- misc UI ---------- */
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4200); }
+$('#speedBox').onclick = e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.sp; prefs.speed = speed; savePrefs(); setModeUI(); };
+$('#modeBtn').onclick = () => { if (mode === 'live') { startSandbox(); } else { startLive(); } };
+$('#newBtn').onclick = () => { if (confirm('Start a brand new private world? Your current sandbox will be replaced.')) startSandbox(true); };
+$('#infoBtn').onclick = () => { const ai = (S && S.ai) || {}; $('#aboutMind').textContent = ai.mode === 'model' ? `Right now the citizens' decisions and words come from an AI model (${ai.model}); the world rules still decide what actually happens.` : 'Right now the citizens follow scripted habits shaped by their traits. When the AI model is switched on, their plans and words will come from it.'; $('#about').hidden = false; };
+$('#aboutClose').onclick = () => $('#about').hidden = true;
+$('#ovBtn').onclick = () => $('#overlay').hidden = true;
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveSandbox(); else if (mode === 'live') lastPoll = 0; });
+window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe($('#mapWrap'));
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === '+' || e.key === '=') $('#zin').click(); if (e.key === '-') $('#zout').click(); if (e.key === ' ' && mode === 'sandbox') { speed = speed ? 0 : 1; setModeUI(); e.preventDefault(); } });
+
+/* ---------- boot ---------- */
+resize();
+const q = new URLSearchParams(location.search);
+if (q.get('mode') === 'sandbox' || (prefs.mode === 'sandbox' && q.get('mode') !== 'live')) startSandbox(q.get('new') === '1'); else startLive();
+if (q.get('speed')) { speed = +q.get('speed'); setModeUI(); }
+requestAnimationFrame(frame);
+self.BNApp = { get S() { return S; }, select, setTab, step: n => step(n), get mode() { return mode; }, bubbles: () => bubbles.length, cam };
+})();
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
