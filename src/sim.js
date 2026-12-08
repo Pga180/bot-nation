@@ -66,7 +66,7 @@ function rebuild() {
     curSeed = S.seed;
   }
 }
-function use(state) { if (S !== state) { S = state; rebuild(); } else if (!byId || Object.keys(byId).length !== S.cits.length) rebuild(); }
+function use(state) { if (S !== state) { S = state; migrate(); rebuild(); } else if (!byId || Object.keys(byId).length !== S.cits.length) rebuild(); }
 
 /* ---------- BFS ---------- */
 const prev = new Int32Array(N), seen = new Uint32Array(N), dist = new Int16Array(N), Q = new Int32Array(N);
@@ -123,20 +123,21 @@ function mixCol(a, b) { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.m
 /* ---------- creation ---------- */
 function newCit(o) {
   const c = { id: S.nid++, name: o.name, col: o.col, tr: o.tr, n: { e: r2(70 + R() * 30), f: r2(65 + R() * 35), s: r2(60 + R() * 40) }, born: o.born, gen: o.gen, p: o.p || [],
-    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null, jr: [] };
+    partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, task: null, path: [], inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null, job: null, jr: [], sk: { f: 0, w: 0, s: 0, b: 0 }, edu: 0, mentor: 0 };
   S.cits.push(c); byId[c.id] = c; return c;
 }
 function create(seed, realAt) {
   seed = seed >>> 0;
   const { ter, res } = genTerrain(seed);
-  S = { v: 1, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1,
-    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
+  S = { v: 2, bonds: {}, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1,
+    camp: { x: W >> 1, y: H >> 1, store: { f: 30, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0, inventions: 0, gifts: 0, lessons: 0, festivals: 0, quarrels: 0, trades: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
   fishAdj = null; curSeed = -1; byId = {}; rebuild();
   const names = FOUNDERS.slice(); for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
   for (let i = 0; i < 7; i++) {
     const tr = {}; for (const k of TR) tr[k] = r3(0.1 + R() * 0.8);
     const c = newCit({ name: names[i], col: PAL[i], tr, born: -Math.round((18 + R() * 12) * YEAR), gen: 1, x: S.camp.x + Math.floor(R() * 5) - 2, y: S.camp.y + Math.floor(R() * 5) - 2 });
     c.n.f = r2(80 + R() * 20);
+    c.sk = seedSkills(c); c.edu = r3(c.tr.cur * 0.3);
   }
   const cs = S.cits;
   for (const a of cs) for (const b of cs) if (a !== b) a.rel[b.id] = r3((simil(a, b) - 0.55) * 0.5 + (R() - 0.5) * 0.2);
@@ -158,6 +159,9 @@ function lineFor(a, b) {
   if (n && n.leader === a.id) push(3, pick([`${n.name} needs every hand.`, 'Being leader keeps me up at night.', 'Tell me what you need, ' + b.name + '.']));
   if (n && n.leader && n.leader !== a.id) { const L2 = byId[n.leader]; if (L2) push(2, aff(a, L2) > 0.1 ? `${L2.name} leads us well.` : `I did not vote for ${L2.name}.`); }
   if (n && n.laws.length) { const law = pick(n.laws); const def = LAWS[law.id]; push(2, def.sup(a.tr) > 0 ? `"${def.name}" was a good law.` : `I still dislike "${def.name}".`); }
+  if (n) { for (const id in n.tech) { const tt = n.tech[id]; if (S.t - tt.t < YEAR && tt.by !== a.id) { push(2, tt.by ? `Did you hear? ${tt.name} invented ${TECH[id].name}!` : `We learned ${TECH[id].name} from our neighbors.`); break; } } if (n.rt && a.tr.cur > 0.5) push(1, `I keep thinking about ${TECH[n.rt].name.toLowerCase()}.`); if (n.fest && S.t < n.fest.until) push(3, pick(['What a festival!', 'Music all night!', 'Have you tried the honey bread?'])); }
+  if (a.mentor && a.mentor === b.id) push(3, pick(['You taught me well.', 'Show me that trick again?']));
+  if (S.bonds && S.bonds[bondKey(a, b)] === 'rivals') push(3, pick(['Oh. It is you again.', 'I have not forgotten.']));
   if (season() === 2) push(2, 'Winter is coming. Fill the stores.');
   if (season() === 3) push(2, 'Cold days. Stay close to the fire.');
   if (a.tr.cur > 0.6) push(2, pick(['I wonder what lies past the stone hills.', 'I found a new path by the water.', 'What if we tried farming the east?']));
@@ -188,12 +192,140 @@ const LAWS = {
   terms: { name: 'Term limits', desc: 'Leaders face election every 4 years instead of 6.', sup: t => (1 - t.amb) * 0.6 + t.coop * 0.2 - 0.4 },
   market: { name: 'Open market', desc: 'A market makes trade more common and warms foreign ties.', sup: t => t.amb * 0.4 + t.cur * 0.3 + t.coop * 0.2 - 0.3, proj: 'market', minPop: 10 },
   borders: { name: 'Closed borders', desc: 'No trade with other nations; outsiders are distrusted.', sup: t => t.agg * 0.6 + t.amb * 0.2 - t.coop * 0.5 - 0.1, needOthers: true },
+  records: { name: 'Public records', desc: 'Deals and promises are written down, so trades and gifts build more trust.', sup: t => t.coop * 0.4 + t.cur * 0.4 - 0.25, tech: 'writing' },
+  apprentice: { name: 'Apprenticeships', desc: 'Young people learn from skilled elders, so teaching happens far more often.', sup: t => t.coop * 0.4 + t.cur * 0.3 + t.gen * 0.2 - 0.3 },
+  festival: { name: 'Yearly festival', desc: 'The nation holds a festival every summer and invites friendly nations.', sup: t => t.gen * 0.4 + t.coop * 0.3 + t.amb * 0.1 - 0.25 },
   monument: { name: 'Raise a monument', desc: 'A monument to the nation inspires pride in the leader.', sup: t => t.amb * 0.7 - t.gen * 0.2 - 0.25, proj: 'monument' },
 };
 const BTYPES = {
   home: { name: 'Home', w: 12, s: 0, work: 16 }, hall: { name: 'Town hall', w: 25, s: 15, work: 40 }, granary: { name: 'Granary', w: 20, s: 10, work: 30 },
   school: { name: 'School', w: 20, s: 15, work: 30 }, market: { name: 'Market', w: 18, s: 10, work: 25 }, monument: { name: 'Monument', w: 10, s: 30, work: 40 },
+  library: { name: 'Library', w: 25, s: 25, work: 45 }, mill: { name: 'Mill', w: 30, s: 10, work: 35 }, forge: { name: 'Forge', w: 15, s: 25, work: 30 },
 };
+
+/* ---------- tech tree ---------- */
+const TECH = {
+  fire: { name: 'Fire', tier: 0, cost: 140, req: [], icon: '🔥', desc: 'Hearth fires: winters cost less food and sleep restores more energy.' },
+  farming: { name: 'Farming', tier: 1, cost: 310, req: ['fire'], icon: '🌾', desc: 'Planted rows: fields give more food and regrow faster.' },
+  pottery: { name: 'Pottery', tier: 1, cost: 290, req: ['fire'], icon: '🏺', desc: 'Jars and pots: stored food spoils far less.' },
+  wheel: { name: 'The Wheel', tier: 2, cost: 460, req: ['pottery'], icon: '🛞', desc: 'Carts: citizens carry half again as much and build faster.' },
+  writing: { name: 'Writing', tier: 2, cost: 500, req: ['pottery'], icon: '📜', desc: 'Records: research is 30% faster, laws come sooner, and the Public records law becomes possible.' },
+  bronze: { name: 'Bronze', tier: 3, cost: 600, req: ['fire', 'wheel'], icon: '⚒️', desc: 'Bronze tools: more wood and stone per swing. Unlocks the forge.', bld: 'forge' },
+  mill: { name: 'The Mill', tier: 3, cost: 600, req: ['farming', 'wheel'], icon: '⚙️', desc: 'Milling: even more food from every field. Unlocks the mill.', bld: 'mill' },
+  roads: { name: 'Roads', tier: 3, cost: 550, req: ['wheel'], icon: '🛣️', desc: 'Paved paths: citizens travel faster near the capital.' },
+  medicine: { name: 'Medicine', tier: 3, cost: 700, req: ['writing', 'farming'], icon: '🌿', desc: 'Healers: citizens live about 8 years longer and survive hard seasons.' },
+  library: { name: 'The Library', tier: 4, cost: 820, req: ['writing', 'bronze'], icon: '📚', desc: 'A library: research and teaching are much faster. Unlocks the library.', bld: 'library' },
+};
+const SKN = { f: 'farming', w: 'woodcraft', s: 'stonework', b: 'building' };
+function hasTech(n, id) { return !!(n && n.tech && n.tech[id]); }
+function availTech(n) { return Object.keys(TECH).filter(id => !n.tech[id] && TECH[id].req.every(r => n.tech[r])); }
+function carry(c) { return hasTech(natOf(c), 'wheel') ? 9 : 6; }
+function natBld(n, type) { return !!(n && n.bld.some(b => S.bld[b] && S.bld[b].type === type && S.bld[b].done)); }
+function seedSkills(c) { const a = Math.min(1, Math.max(0, ageOf(c)) / 60); return { f: r3(Math.min(0.8, 0.1 + 0.4 * a)), w: r3(Math.min(0.8, 0.08 + 0.35 * a * (0.5 + c.tr.amb))), s: r3(Math.min(0.8, 0.05 + 0.3 * a * (0.5 + c.tr.amb))), b: r3(Math.min(0.8, 0.05 + 0.35 * a * (0.5 + c.tr.coop))) }; }
+function natDefaults(n) { n.tech = n.tech || {}; n.prog = n.prog || {}; n.rt = n.rt || ''; n.rc = n.rc || {}; if (n.lastFest === undefined) n.lastFest = -YEAR; if (n.fest === undefined) n.fest = null; n.trades = n.trades || 0; }
+/* bring a v1 world up to date without touching the random stream */
+function migrate() {
+  if ((S.v || 1) >= 2) return;
+  S.v = 2; S.bonds = S.bonds || {}; S.mirror = S.mirror || []; S.memorial = S.memorial || [];
+  for (const k of ['inventions', 'gifts', 'lessons', 'festivals', 'quarrels', 'trades']) S.stats[k] = S.stats[k] || 0;
+  for (const id in S.nats) { const n = S.nats[id]; natDefaults(n); if (!n.tech.fire) n.tech.fire = { t: n.founded, by: 0, name: 'the founders' }; }
+  for (const c of S.cits) { if (!c.sk) c.sk = seedSkills(c); if (c.edu === undefined) { const n = c.nat ? S.nats[c.nat] : null; const sch = !!(n && n.bld.some(b => S.bld[b] && S.bld[b].type === 'school' && S.bld[b].done)); c.edu = r3(Math.min(0.6, c.tr.cur * 0.3 + (sch ? 0.15 : 0))); } if (c.mentor === undefined) c.mentor = 0; if (!c.jr) c.jr = []; }
+}
+function learn(c, k, d) { if (!c.sk) return; c.sk[k] = r3(Math.min(1, c.sk[k] + d * (1 - c.sk[k]))); }
+function discover(n, id, by) {
+  const T = TECH[id]; if (!T || n.tech[id]) return;
+  let inv = by && by.alive && by.nat === n.id ? by : null;
+  if (!inv) { let bv = 0; for (const k in n.rc) { const c = byId[k]; if (c && c.alive && c.nat === n.id && n.rc[k] > bv) { bv = n.rc[k]; inv = c; } } }
+  if (!inv) inv = byId[n.leader] || null;
+  n.tech[id] = { t: S.t, by: inv ? inv.id : 0, name: inv ? inv.name : 'the people' };
+  delete n.prog[id]; n.rc = {}; if (n.rt === id) n.rt = '';
+  S.stats.inventions++;
+  ev('tech', `${inv ? inv.name : 'The people of ' + n.short} invented ${T.name}! ${T.desc}`, inv ? [inv.id] : []);
+  if (inv) say(inv, pick(['It works! It actually works!', `Everyone, come see! ${T.name}!`, 'I knew it could be done.', 'Years of trying, and finally.']), null);
+  if (T.bld) { const b = planBld(T.bld, 'nat:' + n.id, n.cap.x, n.cap.y); if (b) n.bld.push(b.id); }
+}
+function research(n) {
+  const av = availTech(n); if (!av.length) return;
+  const L = byId[n.leader];
+  if (L && L.ai && L.ai.until >= S.t && L.ai.invent && av.includes(L.ai.invent)) n.rt = L.ai.invent;
+  if (!n.rt || n.tech[n.rt] || !av.includes(n.rt)) {
+    let best = -99; for (const id of av) { const sc = -TECH[id].cost / 100 + R() * 0.9 + (L ? (id === 'medicine' || id === 'farming' ? L.tr.gen : id === 'bronze' || id === 'wheel' ? L.tr.amb : id === 'writing' || id === 'library' ? L.tr.cur : L.tr.coop) * 0.4 : 0); if (sc > best) { best = sc; n.rt = id; } }
+  }
+  const mult = (hasTech(n, 'writing') ? 1.3 : 1) * (natBld(n, 'library') ? 1.5 : 1);
+  let pts = (natBld(n, 'school') ? 0.6 : 0) + (natBld(n, 'library') ? 1.2 : 0);
+  for (const c of members(n)) { if (ageOf(c) < 16) continue; const p = (c.tr.cur * 0.5 + c.edu * 0.8) * 0.08; pts += p; n.rc[c.id] = r2((n.rc[c.id] || 0) + p); }
+  n.prog[n.rt] = r2((n.prog[n.rt] || 0) + pts * mult);
+  for (const id in n.prog) if (n.prog[id] >= TECH[id].cost && TECH[id].req.every(r => n.tech[r])) discover(n, id);
+}
+function educate(n) {
+  const sch = natBld(n, 'school'), lib = natBld(n, 'library');
+  for (const c of members(n)) { const a = ageOf(c); if (a >= 5 && a < 20) c.edu = r3(Math.min(1, c.edu + 0.008 * (sch ? 1 : 0.25) * (lib ? 1.5 : 1))); else if (lib && a >= 20) c.edu = r3(Math.min(1, c.edu + 0.002)); }
+}
+const FESTS = ['Harvest', 'Midsummer', 'Founders', 'Lantern', 'River', 'First Light'];
+function startFestival(n, why) {
+  const ms = members(n); const guests = Object.keys(n.ties || {}).filter(k => n.ties[k] === 'allied' && S.nats[k] && S.nats[k].alive).map(Number);
+  n.fest = { until: S.t + 24, guests }; n.lastFest = S.t; n.store.f = r2(Math.max(0, n.store.f - ms.length * 1.2)); S.stats.festivals++;
+  ev('festival', `${n.short} held the ${pick(FESTS)} Festival${guests.length ? ' with guests from ' + guests.map(g => S.nats[g].short).join(' and ') : ''}${why ? ', ' + why : ''}.`, n.leader ? [n.leader] : []);
+}
+function festivalFor(c) {
+  const n = natOf(c); if (n && n.fest && S.t < n.fest.until) return n;
+  if (n) for (const id in S.nats) { const o = S.nats[id]; if (o.alive && o.fest && S.t < o.fest.until && o.fest.guests.includes(n.id)) return o; }
+  return null;
+}
+/* ---------- relationships ---------- */
+const bondKey = (a, b) => a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id;
+function family(a, b) { return a.partner === b.id || a.p.includes(b.id) || b.p.includes(a.id) || (a.p.length && b.p.length && a.p.some(x => b.p.includes(x))); }
+function bondCheck(a, b) {
+  if (family(a, b) || ageOf(a) < 12 || ageOf(b) < 12) return;
+  const k = bondKey(a, b), x = (aff(a, b) + aff(b, a)) / 2, cur = S.bonds[k];
+  if (!cur && x > 0.55) { S.bonds[k] = 'friends'; ev('social', `${a.name} and ${b.name} became close friends.`, [a.id, b.id]); }
+  else if (!cur && x < -0.12) { S.bonds[k] = 'rivals'; ev('social', `${a.name} and ${b.name} became rivals.`, [a.id, b.id]); }
+  else if (cur === 'friends' && x < 0.25) delete S.bonds[k];
+  else if (cur === 'rivals' && x > 0.05) { delete S.bonds[k]; ev('social', `${a.name} and ${b.name} are rivals no more.`, [a.id, b.id]); }
+}
+function teach(t, s, force) {
+  if (ageOf(t) < 18 || ageOf(s) < 8 || !t.sk || !s.sk) return false;
+  let k = 'f', d = -1; for (const q of ['f', 'w', 's', 'b']) { const x = t.sk[q] - s.sk[q]; if (x > d) { d = x; k = q; } }
+  if (d < 0.08) return false;
+  const tn = natOf(t), app = hasLaw(tn, 'apprentice');
+  if (!force && R() > 0.16 * (app ? 2 : 1) * (t.tr.coop + 0.5)) return false;
+  const g = d * 0.14 * (natBld(tn, 'library') ? 1.5 : 1) * (app ? 1.3 : 1);
+  s.sk[k] = r3(Math.min(1, s.sk[k] + g)); s.edu = r3(Math.min(1, s.edu + 0.01)); addAff(s, t, 0.05); addAff(t, s, 0.03); S.stats.lessons++;
+  if (!s.mentor && ageOf(s) < 28 && !s.p.includes(t.id)) { s.mentor = t.id; ev('teach', `${s.name} became ${t.name}'s apprentice in ${SKN[k]}.`, [s.id, t.id]); say(t, pick([`Watch closely, ${s.name}.`, 'Hold it like this.', 'Slow hands make good work.']), s); }
+  else if (R() < 0.08) ev('teach', `${t.name} taught ${s.name} some ${SKN[k]}.`, [t.id, s.id]);
+  return true;
+}
+function gift(a, b, rec) {
+  let what = '';
+  if (a.inv.f >= 2) { a.inv.f -= 2; b.inv.f += 2; what = 'some food'; } else if (a.inv.w >= 2) { a.inv.w -= 2; b.inv.w += 2; what = 'a bundle of wood'; } else if (a.inv.s >= 1) { a.inv.s -= 1; b.inv.s += 1; what = 'a polished stone'; } else what = pick(['a carved token', 'a song', 'a woven bracelet', 'wildflowers']);
+  addAff(b, a, 0.1 * rec + 0.04); addAff(a, b, 0.04); S.stats.gifts++;
+  return what;
+}
+function interact(a, b, why) {
+  const na = natOf(a), nb = natOf(b), af = aff(a, b), bond = S.bonds[bondKey(a, b)];
+  const closed = na && nb && na !== nb && (hasLaw(na, 'borders') || hasLaw(nb, 'borders'));
+  const rec = hasLaw(na, 'records') || hasLaw(nb, 'records') ? 1.5 : 1;
+  const market = na && natBld(na, 'market');
+  if ((why === 'reconcile' && af < 0.3) || ((bond === 'rivals' || af < -0.15) && (a.tr.gen + a.tr.coop) / 2 > 0.5 && R() < 0.12)) {
+    addAff(a, b, 0.22); addAff(b, a, 0.18); say(a, pick([`I'm sorry about before, ${b.name}.`, 'Can we put that behind us?', 'I was wrong. Friends again?']), b);
+    ev('social', `${a.name} and ${b.name} made up after their quarrel.`, [a.id, b.id]);
+  } else if (why !== 'gift' && af < 0.35 && Math.max(a.tr.agg, b.tr.agg) > 0.4 && R() < (Math.max(a.tr.agg, b.tr.agg) - 0.3) * 0.22 + (af < 0 ? 0.06 : 0) + (bond === 'rivals' ? 0.1 : 0)) {
+    addAff(a, b, -0.2); addAff(b, a, -0.18); S.stats.quarrels++;
+    const n = na || nb; const topic = pick(['the harvest', 'who works hardest', 'the forest', 'the river', n && n.laws.length ? `"${LAWS[pick(n.laws).id].name}"` : 'the old days', n && n.leader ? 'the leader' : 'the camp']);
+    say(a, pick(['That is not fair!', 'You never listen.', 'I am done talking.']), b);
+    if (R() < 0.5) ev('social', `${a.name} and ${b.name} argued about ${topic}.`, [a.id, b.id]);
+  }
+  if (why === 'gift' || (af > 0.3 && a.tr.gen > 0.5 && R() < 0.1 * a.tr.gen)) { const w = gift(a, b, rec); if (why === 'gift' || R() < 0.35) ev('gift', `${a.name} gave ${b.name} ${w}.`, [a.id, b.id]); }
+  if (why === 'learn') teach(b, a, true); else if (!teach(a, b, why === 'teach')) teach(b, a, false);
+  if (!closed) {
+    const swap = (x, y, g, h, n) => { x.inv[g] -= n; y.inv[g] += n; y.inv[h] -= n; x.inv[h] += n; addAff(x, y, 0.04 * rec); addAff(y, x, 0.04 * rec); S.stats.trades++; tradeEv(x, y, market, g, h); };
+    if (a.inv.w >= 2 && b.inv.f >= 2 && a.n.f < b.n.f) swap(a, b, 'w', 'f', 2);
+    else if (b.inv.w >= 2 && a.inv.f >= 2 && b.n.f < a.n.f) swap(b, a, 'w', 'f', 2);
+    else if (a.inv.s >= 1 && b.inv.f >= 2 && (why === 'trade' || a.n.f < 60)) swap(a, b, 's', 'f', 1);
+    else if (why === 'trade' && a.inv.f >= 2 && b.inv.w >= 2) swap(a, b, 'f', 'w', 2);
+  }
+  bondCheck(a, b);
+}
 
 /* ---------- buildings ---------- */
 function freeSite(cx, cy, pref) {
@@ -238,7 +370,7 @@ function explore(c) {
   wander(c, 8);
 }
 function goTask(c, ti, task) { if (!setPath(c, ti)) { c.task = null; return false; } c.task = task; return true; }
-function startTalk(a, b) {
+function startTalk(a, b, why) {
   a.task = { k: 'talk', w: 3, who: b.id }; a.path = [];
   if (!(b.task && b.task.k === 'sleep')) { b.task = { k: 'talk', w: 3, who: a.id }; b.path = []; }
   a.n.s = Math.min(100, a.n.s + 28); b.n.s = Math.min(100, b.n.s + 22);
@@ -251,17 +383,14 @@ function startTalk(a, b) {
   a.talks++; b.talks++;
   say(a, lineFor(a, b), b);
   say(b, replyFor(b, a), a);
-  // trade
-  const market = na && na.bld.some(i => S.bld[i] && S.bld[i].type === 'market' && S.bld[i].done);
-  if ((na && nb && na !== nb && (hasLaw(na, 'borders') || hasLaw(nb, 'borders')))) {}
-  else if (a.inv.w >= 2 && b.inv.f >= 2 && a.n.f < b.n.f) { a.inv.w -= 2; b.inv.w += 2; b.inv.f -= 2; a.inv.f += 2; addAff(a, b, 0.04); addAff(b, a, 0.04); tradeEv(a, b, market); }
-  else if (b.inv.w >= 2 && a.inv.f >= 2 && b.n.f < a.n.f) { b.inv.w -= 2; a.inv.w += 2; a.inv.f -= 2; b.inv.f += 2; addAff(a, b, 0.04); addAff(b, a, 0.04); tradeEv(b, a, market); }
+  interact(a, b, why || '');
   tryPair(a, b);
 }
-function tradeEv(a, b, market) {
-  const na = natOf(a), nb = natOf(b);
-  if (na && nb && na !== nb) { na.rel[nb.id] = r3(clamp((na.rel[nb.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); nb.rel[na.id] = r3(clamp((nb.rel[na.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); if (R() < 0.3) ev('trade', `${a.name} of ${na.name} traded wood for food with ${b.name} of ${nb.name}.`, [a.id, b.id]); }
-  else if (R() < 0.04) ev('trade', `${a.name} traded wood for food with ${b.name}.`, [a.id, b.id]);
+const GOODS = { f: 'food', w: 'wood', s: 'stone' };
+function tradeEv(a, b, market, g, h) {
+  const na = natOf(a), nb = natOf(b), G = GOODS[g || 'w'], Hh = GOODS[h || 'f'];
+  if (na && nb && na !== nb) { na.rel[nb.id] = r3(clamp((na.rel[nb.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); nb.rel[na.id] = r3(clamp((nb.rel[na.id] || 0) + (market ? 0.04 : 0.02), -1, 1)); if (R() < 0.3) ev('trade', `${a.name} of ${na.short} traded ${G} for ${Hh} with ${b.name} of ${nb.short}.`, [a.id, b.id]); }
+  else if (R() < 0.04) ev('trade', `${a.name} traded ${G} for ${Hh} with ${b.name}.`, [a.id, b.id]);
 }
 function tryPair(a, b) {
   const aa = ageOf(a), ab = ageOf(b);
@@ -296,6 +425,17 @@ function decide(c) {
   }
   // 2. sleep
   if (c.n.e < 25 || goal === 'rest' && c.n.e < 60) { const st = storeRef(c); const hb = hh && hh.home && S.bld[hh.home] && S.bld[hh.home].done; return void goTask(c, hb ? idx(S.bld[hh.home].x, S.bld[hh.home].y) : st.ti, { k: 'sleep', home: !!hb }); }
+  // 2b. festival
+  const fn = teen ? festivalFor(c) : null;
+  if (fn && R() < 0.75) { const x = clamp(fn.cap.x + Math.floor(R() * 7) - 3, 0, W - 1), y = clamp(fn.cap.y + Math.floor(R() * 7) - 3, 0, H - 1); if (S.ter[idx(x, y)] !== WATER && goTask(c, idx(x, y), { k: 'fest', w: 6, n: fn.id })) return; }
+  // 2c. AI-chosen interactions
+  if (c.ai && c.ai.until >= S.t && (c.ai.hits || 0) < 4 && R() < 0.35) {
+    let o = c.ai.target ? byId[c.ai.target] : null;
+    if (goal === 'learn' && !(o && o.alive)) { o = c.mentor ? byId[c.mentor] : null; if (!(o && o.alive)) { let bv = 0; for (const x of S.cits) { if (!x.alive || x === c || ageOf(x) < 20 || dist2(c, x) > 900) continue; const v = x.sk.f + x.sk.w + x.sk.s + x.sk.b; if (v > bv) { bv = v; o = x; } } } }
+    if (goal === 'trade' && !(o && o.alive)) { let bd = 900; for (const x of S.cits) { if (!x.alive || x === c || ageOf(x) < 14 || invTot(x) < 2) continue; const d = dist2(c, x) - (x.nat !== c.nat ? 200 : 0); if (d < bd) { bd = d; o = x; } } }
+    if (['teach', 'learn', 'gift', 'reconcile', 'trade'].includes(goal) && o && o.alive && o !== c && dist2(c, o) < 1600) { c.ai.hits = (c.ai.hits || 0) + 1; c.task = { k: 'seek', who: o.id, ttl: 50, rp: 0, why: goal }; return; }
+    if (goal === 'invent' && n && adult) { c.ai.hits = (c.ai.hits || 0) + 1; return void tinker(c, n); }
+  }
   // 3. social
   if ((c.n.s < 50 && R() < 0.7) || (goal === 'social' && c.n.s < 80 && R() < 0.3)) {
     let best = null, bs = -9;
@@ -323,13 +463,15 @@ function decide(c) {
     const b = S.bld[c.job.bid];
     if (!b || b.done || b.gone || (c.job.ttl !== undefined && --c.job.ttl <= 0)) c.job = null;
     else {
-      if (b.have.w < b.need.w) { if (c.inv.w >= 3 || (c.inv.w > 0 && invTot(c) >= 6)) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 'w'); }
-      if (b.have.s < b.need.s) { if (c.inv.s >= 3 || (c.inv.s > 0 && invTot(c) >= 6)) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 's'); }
+      if (b.have.w < b.need.w) { if (c.inv.w >= 3 || (c.inv.w > 0 && invTot(c) >= carry(c))) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 'w'); }
+      if (b.have.s < b.need.s) { if (c.inv.s >= 3 || (c.inv.s > 0 && invTot(c) >= carry(c))) return void goTask(c, idx(b.x, b.y), { k: 'deliver', bid: b.id }); return startGather(c, 's'); }
       return void goTask(c, idx(b.x, b.y), { k: 'build', bid: b.id });
     }
   }
+  // 4b. curious and educated citizens try to invent
+  if (adult && n && (c.tr.cur > 0.55 || c.edu > 0.45) && R() < 0.03 + c.tr.cur * 0.05) return void tinker(c, n);
   // 5. deposit
-  if (invTot(c) >= 6) { const st = storeRef(c); return void goTask(c, st.ti, { k: 'deposit', src: st.src }); }
+  if (invTot(c) >= carry(c)) { const st = storeRef(c); return void goTask(c, st.ti, { k: 'deposit', src: st.src }); }
   // 6. choose work
   const st = storeRef(c), m = hh ? hh.members.length + hh.kids.length : 1;
   if (goal === 'food') return startGather(c, 'f');
@@ -345,6 +487,12 @@ function decide(c) {
   return startGather(c, 'f');
 }
 
+function tinker(c, n) {
+  const av = availTech(n); if (!av.length) return void wander(c, 4);
+  let tech = c.ai && c.ai.until >= S.t && c.ai.invent && av.includes(c.ai.invent) ? c.ai.invent : (n.rt && av.includes(n.rt) ? n.rt : av[0]);
+  const site = n.bld.map(b => S.bld[b]).find(b => b && b.done && (b.type === 'library' || b.type === 'school')) || n.bld.map(b => S.bld[b]).find(b => b && b.done && b.type === 'hall') || n.cap;
+  if (!goTask(c, idx(site.x, site.y), { k: 'tinker', w: 6, tech, n: n.id })) wander(c, 4);
+}
 function eatFrom(c, src) { const s = storeBySrc(src); if (!s) return; let k = 0; while (c.n.f < 85 && s.f >= 1 && k < 3) { s.f -= 1; c.n.f = Math.min(100, c.n.f + 32); k++; } s.f = r2(s.f); }
 function runTask(c) {
   const t = c.task;
@@ -353,9 +501,9 @@ function runTask(c) {
     if (!o || !o.alive || --t.ttl <= 0) { c.task = null; return; }
     const dx = Math.abs(o.x - c.x), dy = Math.abs(o.y - c.y);
     if (dx <= 1 && dy <= 1) {
-      if (t.k === 'seek') return startTalk(c, o);
+      if (t.k === 'seek') return startTalk(c, o, t.why);
       const take = Math.min(2, o.inv.f); o.inv.f -= take; c.inv.f += take; addAff(o, c, -0.35); addAff(c, o, -0.05);
-      ev('crime', `${c.name} took food from ${o.name}.`, [c.id, o.id]); say(o, pick(['Hey! That was mine!', 'Thief!', 'Give that back!']), c);
+      ev('crime', `${c.name} took food from ${o.name}.`, [c.id, o.id]); bondCheck(c, o); say(o, pick(['Hey! That was mine!', 'Thief!', 'Give that back!']), c);
       const n = natOf(c); if (n && n.leader && n.leader !== c.id) addAff(byId[n.leader] || c, c, -0.1);
       c.task = null; return;
     }
@@ -372,9 +520,11 @@ function runTask(c) {
       if (t.r === 'f') ri = (S.ter[i] === FIELD && S.res[i] >= 1) ? i : fishAdj[i];
       if (ri < 0 || S.res[ri] < 1) { c.task = null; return; }
       const n = natOf(c); const school = n && n.bld.some(b => S.bld[b] && S.bld[b].type === 'school' && S.bld[b].done);
-      let amt = (t.r === 's' ? 1 : 2) + (R() < c.tr.amb * 0.3 ? 1 : 0) + (school && R() < 0.2 ? 1 : 0);
-      amt = Math.min(amt, Math.floor(S.res[ri])); S.res[ri] = r2(S.res[ri] - amt); c.inv[t.r] += amt;
-      if (invTot(c) >= 6 || S.res[ri] < 1) c.task = null;
+      let amt = (t.r === 's' ? 1 : 2) + (R() < c.tr.amb * 0.3 ? 1 : 0) + (school && R() < 0.2 ? 1 : 0) + (R() < c.sk[t.r] * 0.5 ? 1 : 0);
+      if (t.r === 'f' && S.ter[ri] === FIELD) amt += (hasTech(n, 'farming') ? 1 : 0) + (hasTech(n, 'mill') ? 1 : 0);
+      if (t.r !== 'f' && hasTech(n, 'bronze')) amt += 1;
+      amt = Math.min(amt, Math.floor(S.res[ri])); S.res[ri] = r2(S.res[ri] - amt); c.inv[t.r] += amt; learn(c, t.r, 0.006);
+      if (invTot(c) >= carry(c) || S.res[ri] < 1) c.task = null;
       return;
     }
     case 'eat': eatFrom(c, t.src); c.task = null; return;
@@ -388,8 +538,16 @@ function runTask(c) {
       c.task = null; return;
     }
     case 'deliver': { const b = S.bld[t.bid]; if (b && !b.done) { const w = Math.min(c.inv.w, b.need.w - b.have.w), s = Math.min(c.inv.s, b.need.s - b.have.s); b.have.w += w; c.inv.w -= w; b.have.s += s; c.inv.s -= s; } c.task = null; return; }
-    case 'build': { const b = S.bld[t.bid]; if (!b || b.done) { c.task = null; c.job = null; return; } b.work++; if (b.work >= b.workNeed) { finishBld(b); c.job = null; c.task = null; } else if (b.work % 8 === 0) c.task = null; return; }
-    case 'sleep': c.n.e = Math.min(100, c.n.e + (t.home ? 2.8 : 1.7)); if (c.n.e >= 96 || c.n.f < 15) c.task = null; return;
+    case 'build': { const b = S.bld[t.bid]; if (!b || b.done) { c.task = null; c.job = null; return; } b.work += 1 + (hasTech(natOf(c), 'wheel') && R() < 0.3 ? 1 : 0) + (R() < c.sk.b * 0.4 ? 1 : 0); learn(c, 'b', 0.004); t.n = (t.n || 0) + 1; if (b.work >= b.workNeed) { finishBld(b); c.job = null; c.task = null; } else if (t.n >= 8) c.task = null; return; }
+    case 'sleep': c.n.e = Math.min(100, c.n.e + (t.home ? 2.8 : 1.7) + (hasTech(natOf(c), 'fire') ? 0.3 : 0)); if (c.n.e >= 96 || c.n.f < 15) c.task = null; return;
+    case 'tinker': { if (--t.w > 0) return; const n = S.nats[t.n]; c.task = null; if (!n || !n.alive || n.tech[t.tech] || !TECH[t.tech] || !TECH[t.tech].req.every(r => n.tech[r])) return;
+      const p = r2((c.tr.cur + c.edu) * 1.4 * (hasTech(n, 'writing') ? 1.3 : 1) * (natBld(n, 'library') ? 1.5 : 1));
+      n.prog[t.tech] = r2((n.prog[t.tech] || 0) + p); n.rc[c.id] = r2((n.rc[c.id] || 0) + p); c.edu = r3(Math.min(1, c.edu + 0.004));
+      if (R() < 0.25) say(c, pick([`Maybe ${TECH[t.tech].name.toLowerCase()} could work like this...`, 'Hmm. Not quite. Again.', 'One more try.', 'I think I am close!']), null);
+      if (n.prog[t.tech] >= TECH[t.tech].cost) discover(n, t.tech, c); return; }
+    case 'fest': { c.n.s = Math.min(100, c.n.s + 3); if (--t.w > 0) return; c.task = null;
+      let o = null; for (const x of S.cits) if (x.alive && x !== c && Math.abs(x.x - c.x) <= 2 && Math.abs(x.y - c.y) <= 2) { o = x; break; }
+      if (o) { addAff(c, o, 0.03); addAff(o, c, 0.03); if (R() < 0.3) say(c, pick(['What a festival!', `Dance with me, ${o.name}!`, 'Best summer in years.', 'Pass the bread!']), o); bondCheck(c, o); } return; }
     case 'talk': if (--t.w <= 0) c.task = null; return;
     case 'idle': if (--t.w <= 0) c.task = null; return;
     default: c.task = null;
@@ -445,8 +603,9 @@ function births() {
 function lifeChecks(c) {
   const age = ageOf(c);
   if (Math.abs(age - 16) < 1 / YEAR / 2 && c.p.length) ev('age', `${c.name} came of age.`, [c.id]);
-  if (age > 52) { const x = (age - 52) / 28; const yearly = 0.03 + x * x * 0.75; if (age >= 88 || R() < yearly / YEAR) return die(c, 'passed away peacefully'); }
-  if (c.hungry > 140 && R() < 0.02) return die(c, 'did not survive a hard season');
+  const med = hasTech(natOf(c), 'medicine') ? 8 : 0;
+  if (age > 52 + med) { const x = (age - 52 - med) / 28; const yearly = 0.03 + x * x * 0.75; if (age >= 88 + med || R() < yearly / YEAR) return die(c, 'passed away peacefully'); }
+  if (c.hungry > (med ? 190 : 140) && R() < 0.02) return die(c, 'did not survive a hard season');
 }
 
 /* ---------- nations ---------- */
@@ -465,7 +624,7 @@ function foundNation(members, cap) {
   const nm = base.charAt(0).toUpperCase() + base.slice(1).toLowerCase();
   const name = (gov === 'Clans' ? 'Clans of ' : gov === 'Fellowship' ? 'Fellowship of ' : 'The ' + gov + ' of ') + nm;
   const n = { id: S.natid++, name, short: nm, gov, col: [members[0].col, (members[1] || members[0]).col, '#f4f1e8'], sym: pick(SYMS), lay: Math.floor(R() * 3),
-    cap: { x: cap.x, y: cap.y }, founded: S.t, leader: 0, laws: [], store: { f: 0, w: 0, s: 0 }, bld: [], rel: {}, ties: {}, nextElection: S.t, lastLaw: S.t, leaders: [], alive: true, peak: members.length, votes: [] };
+    cap: { x: cap.x, y: cap.y }, founded: S.t, leader: 0, laws: [], store: { f: 0, w: 0, s: 0 }, bld: [], rel: {}, ties: {}, nextElection: S.t, lastLaw: S.t, leaders: [], alive: true, peak: members.length, votes: [] }; natDefaults(n);
   S.nats[n.id] = n;
   for (const c of members) { c.nat = n.id; const hh = hhOf(c); if (hh) for (const k of hh.kids) { const kk = byId[k]; if (kk && kk.alive && ageOf(kk) < 16) kk.nat = n.id; } }
   for (const id in S.nats) { if (+id !== n.id && S.nats[id].alive) { n.rel[id] = 0; S.nats[id].rel[n.id] = 0; } }
@@ -499,10 +658,10 @@ function proposeLaw(n) {
   const L = byId[n.leader]; if (!L || !L.alive) return;
   const pop = members(n).length, others = Object.keys(S.nats).some(id => +id !== n.id && S.nats[id].alive);
   let lawId = '', repeal = false;
-  if (L.ai && L.ai.until >= S.t && L.ai.propose && LAWS[L.ai.propose]) { lawId = L.ai.propose; repeal = hasLaw(n, lawId); }
+  if (L.ai && L.ai.until >= S.t && L.ai.propose && LAWS[L.ai.propose] && (!LAWS[L.ai.propose].tech || hasTech(n, LAWS[L.ai.propose].tech))) { lawId = L.ai.propose; repeal = hasLaw(n, lawId); }
   else {
     let best = -9;
-    for (const id in LAWS) { const d = LAWS[id]; if (hasLaw(n, id)) continue; if (d.minPop && pop < d.minPop) continue; if (d.needOthers && !others) continue; const sc = d.sup(L.tr) + R() * 0.15; if (sc > best) { best = sc; lawId = id; } }
+    for (const id in LAWS) { const d = LAWS[id]; if (hasLaw(n, id)) continue; if (d.tech && !hasTech(n, d.tech)) continue; if (d.minPop && pop < d.minPop) continue; if (d.needOthers && !others) continue; const sc = d.sup(L.tr) + R() * 0.15; if (sc > best) { best = sc; lawId = id; } }
     if (best < 0.12) { for (const l of n.laws) if (LAWS[l.id].sup(L.tr) < -0.25) { lawId = l.id; repeal = true; break; } if (!repeal) return; }
   }
   if (!lawId) return;
@@ -556,7 +715,14 @@ function nationChecks() {
     n.peak = Math.max(n.peak, ms.length);
     if (!n.leader || !byId[n.leader] || !byId[n.leader].alive || byId[n.leader].nat !== n.id || S.t >= n.nextElection) election(n);
     const hall = n.bld.some(b => S.bld[b] && S.bld[b].type === 'hall' && S.bld[b].done);
-    if (S.t - n.lastLaw > YEAR * (hall ? 1.2 : 1.8) && R() < 0.1) proposeLaw(n);
+    if (S.t - n.lastLaw > YEAR * (hall ? 1.2 : 1.8) * (hasTech(n, 'writing') ? 0.8 : 1) && R() < 0.1) proposeLaw(n);
+    research(n); educate(n);
+    if (n.fest && S.t >= n.fest.until) n.fest = null;
+    if (!n.fest && S.t - n.lastFest >= YEAR * 0.75 && n.store.f >= ms.length * 2) {
+      const Lf = byId[n.leader], asked = Lf && Lf.ai && Lf.ai.until >= S.t && Lf.ai.goal === 'festival';
+      if (asked) startFestival(n, `as ${Lf.name} had planned`);
+      else if (season() === 1 && (hasLaw(n, 'festival') ? R() < 0.4 : R() < 0.04 + (Lf ? Lf.tr.gen * 0.04 : 0))) startFestival(n, hasLaw(n, 'festival') ? 'as the law asks' : '');
+    }
     if (n.store.f > natCap(n)) n.store.f = natCap(n);
   }
 }
@@ -581,6 +747,7 @@ function politics() {
         ev('nation', `${grp.length} citizens, unhappy with ${L.name}, left ${n.short} to start anew.`, grp.map(g => g.id));
         const nn = foundNation(grp, site);
         for (const g of list) g.nat = nn.id;
+        nn.tech = JSON.parse(JSON.stringify(n.tech));
         n.rel[nn.id] = -0.2; nn.rel[n.id] = -0.2;
         break;
       }
@@ -598,6 +765,8 @@ function politics() {
     if (hasLaw(a, 'market') && hasLaw(b, 'market')) rel += 0.05;
     const L1 = byId[a.leader], L2 = byId[b.leader];
     if (L1 && L2) rel += (aff(L1, L2) + aff(L2, L1)) * 0.05 - (L1.tr.agg + L2.tr.agg) * 0.03 + (L1.tr.coop + L2.tr.coop) * 0.02;
+    const dA = L1 && L1.ai && L1.ai.until >= S.t && L1.ai.diplo ? L1.ai.diplo[b.id] || '' : '', dB = L2 && L2.ai && L2.ai.until >= S.t && L2.ai.diplo ? L2.ai.diplo[a.id] || '' : '';
+    for (const d of [dA, dB]) { if (d === 'ally') rel += 0.06; else if (d === 'rival') rel -= 0.06; else if (d === 'trade' || d === 'share') rel += 0.02; }
     rel = r3(clamp(rel, -1, 1)); a.rel[b.id] = b.rel[a.id] = rel;
     const was = a.ties[b.id] || 'neutral';
     let now = was;
@@ -607,14 +776,27 @@ function politics() {
       if (now === 'allied') ev('diplomacy', `${a.short} and ${b.short} signed a pact of friendship.`, [a.leader, b.leader]);
       else if (now === 'rivals') ev('diplomacy', `Rivalry grew between ${a.short} and ${b.short} over land and forests.`, [a.leader, b.leader]);
       else ev('diplomacy', was === 'rivals' ? `${a.short} and ${b.short} held peace talks and calmed their rivalry.` : `The pact between ${a.short} and ${b.short} lapsed.`, [a.leader, b.leader]);
-    } else if (now === 'rivals' && R() < 0.15) ev('diplomacy', `${a.short} and ${b.short} argued over the ${pick(['eastern forest', 'river crossing', 'stone hills', 'northern fields'])}. No one was hurt.`, [a.leader, b.leader]);
+    }
+    if (now !== 'rivals' && !hasLaw(a, 'borders') && !hasLaw(b, 'borders')) {
+      // caravans: swap surplus goods
+      if (dA === 'trade' || dB === 'trade' || R() < (hasLaw(a, 'market') && hasLaw(b, 'market') ? 0.5 : 0.25)) {
+        for (const [x, y] of [[a, b], [b, a]]) { let done = false;
+          for (const [g, h] of [['f', 'w'], ['f', 's'], ['w', 'f'], ['s', 'f'], ['w', 's'], ['s', 'w']]) { if (x.store[g] >= 20 && y.store[h] >= 20 && x.store[h] < y.store[h] && y.store[g] < x.store[g]) { const k = 8; x.store[g] -= k; y.store[g] += k; y.store[h] -= k; x.store[h] += k; x.trades++; y.trades++; S.stats.trades++;
+            a.rel[b.id] = b.rel[a.id] = r3(clamp(a.rel[b.id] + 0.03, -1, 1)); ev('trade', `A caravan from ${x.short} traded ${k} ${GOODS[g]} for ${k} ${GOODS[h]} with ${y.short}.`, [x.leader, y.leader]); done = true; break; } }
+          if (done) break; }
+      }
+      // knowledge flows between friends
+      const share = dA === 'share' || dB === 'share' || (now === 'allied' && R() < 0.35) || (hasLaw(a, 'market') && hasLaw(b, 'market') && R() < 0.1);
+      if (share) for (const [x, y] of [[a, b], [b, a]]) { const t = Object.keys(x.tech).find(id => !y.tech[id] && TECH[id].req.every(r => y.tech[r])); if (t) { y.tech[t] = { t: S.t, by: 0, name: 'shared by ' + x.short, from: x.id }; delete y.prog[t]; ev('tech', `${x.short} shared the secret of ${TECH[t].name} with ${y.short}.`, [x.leader, y.leader]); a.rel[b.id] = b.rel[a.id] = r3(clamp(a.rel[b.id] + 0.04, -1, 1)); if (TECH[t].bld) { const bb = planBld(TECH[t].bld, 'nat:' + y.id, y.cap.x, y.cap.y); if (bb) y.bld.push(bb.id); } break; } }
+    }
+    if (now === 'rivals' && R() < 0.15) ev('diplomacy', `${a.short} and ${b.short} argued over the ${pick(['eastern forest', 'river crossing', 'stone hills', 'northern fields'])}. No one was hurt.`, [a.leader, b.leader]);
   }
 }
 
 /* ---------- world step ---------- */
 function regrow() {
   const s = season();
-  const fr = s === 3 ? 0 : s === 0 ? 0.3 : 0.2, fw = 0.08, fs = 0.015, ff = s === 3 ? 0.1 : 0.25;
+  const farm = Object.values(S.nats).some(n => n.alive && hasTech(n, 'farming')), fr = (s === 3 ? 0 : s === 0 ? 0.3 : 0.2) * (farm ? 1.4 : 1), fw = 0.08, fs = 0.015, ff = s === 3 ? 0.1 : 0.25;
   for (let i = 0; i < N; i++) { const t = S.ter[i];
     if (t === FIELD && S.res[i] < 10) S.res[i] = r2(Math.min(10, S.res[i] + fr));
     else if (t === FOREST && S.res[i] < 20) S.res[i] = r2(Math.min(20, S.res[i] + fw));
@@ -622,10 +804,10 @@ function regrow() {
     else if (t === WATER && S.res[i] < 8) S.res[i] = r2(Math.min(8, S.res[i] + ff)); }
   // spoilage
   const sp = s === 1 ? 0.985 : 0.995;
-  const spoil = st => { st.f = r2(st.f * sp); };
-  for (const id in S.hh) spoil(S.hh[id].store);
+  const spoil = (st, pot) => { st.f = r2(st.f * (pot ? 1 - (1 - sp) * 0.4 : sp)); };
+  for (const id in S.hh) { const h = S.hh[id], m = byId[h.members[0]]; spoil(h.store, m && hasTech(natOf(m), 'pottery')); }
   spoil(S.camp.store);
-  for (const id in S.nats) { const n = S.nats[id]; if (!n.bld.some(b => S.bld[b] && S.bld[b].type === 'granary' && S.bld[b].done)) spoil(n.store); }
+  for (const id in S.nats) { const n = S.nats[id]; if (!n.bld.some(b => S.bld[b] && S.bld[b].type === 'granary' && S.bld[b].done)) spoil(n.store, hasTech(n, 'pottery')); }
 }
 function snapshotHist() { const al = alive(); S.hist.push({ t: S.t, p: al.length, n: Object.values(S.nats).filter(n => n.alive).length, g: al.reduce((m, c) => Math.max(m, c.gen), 0) });
   if (S.hist.length > 300) S.hist = S.hist.filter((h, i) => i % 2 === 0 || i > S.hist.length - 40); }
@@ -636,6 +818,7 @@ function prune() {
     for (const c of dead) if (drop.has(c.id) && c.jr && c.jr.length) { S.memorial.push({ name: c.name, gen: c.gen, born: yearOf(c.born), died: yearOf(c.died), cause: c.cause, jr: c.jr.slice(-2) }); }
     if (S.memorial.length > 40) S.memorial.splice(0, S.memorial.length - 40); S.cits = S.cits.filter(c => !drop.has(c.id)); for (const id of drop) delete byId[id]; }
   for (const c of S.cits) if (c.alive) for (const k in c.rel) if (!byId[k] || !byId[k].alive) delete c.rel[k];
+  for (const k in S.bonds) { const [x, y] = k.split('-'); if (!byId[x] || !byId[x].alive || !byId[y] || !byId[y].alive) delete S.bonds[k]; }
   for (const id in S.hh) { const h = S.hh[id]; h.kids = h.kids.filter(k => byId[k] && byId[k].alive); if (!h.members.length && !h.kids.length) { if (h.home && S.bld[h.home]) S.bld[h.home].gone = true; delete S.hh[id]; } }
   for (const id in S.bld) { const b = S.bld[id]; if (b.gone && S.t - b.at > YEAR * 3) delete S.bld[id]; if (!b.done && S.t - b.at > YEAR * 6 && b.type === 'home') delete S.bld[id]; }
 }
@@ -645,8 +828,8 @@ function step() {
   const list = S.cits.slice();
   for (const c of list) {
     if (!c.alive) continue;
-    const age = ageOf(c), child = age < 14, winter = season() === 3;
-    c.n.f = r2(Math.max(0, c.n.f - (child ? 0.33 : 0.42) * (winter ? 1.15 : 1)));
+    const age = ageOf(c), child = age < 14, winter = season() === 3, cn = natOf(c);
+    c.n.f = r2(Math.max(0, c.n.f - (child ? 0.33 : 0.42) * (winter ? (hasTech(cn, 'fire') ? 1.05 : 1.15) : 1)));
     if (!(c.task && c.task.k === 'sleep')) c.n.e = r2(Math.max(0, c.n.e - 0.3));
     c.n.s = r2(Math.max(0, c.n.s - 0.27));
     c.hungry = c.n.f <= 0 ? c.hungry + 1 : 0;
@@ -656,6 +839,7 @@ function step() {
     lifeChecks(c); if (!c.alive) continue;
     if (age < 4) { if (!c.task || !c.path.length) { const p = byId[c.p[0]] && byId[c.p[0]].alive ? byId[c.p[0]] : null; const hh = hhOf(c); const b = hh && hh.home ? S.bld[hh.home] : null; const tgt = b && b.done ? b : p; if (tgt && R() < 0.3) { const x = clamp(tgt.x + Math.floor(R() * 3) - 1, 0, W - 1), y = clamp(tgt.y + Math.floor(R() * 3) - 1, 0, H - 1); if (S.ter[idx(x, y)] !== WATER) setPath(c, idx(x, y), 30); c.task = { k: 'wander' }; } } else moveStep(c); continue; }
     if (c.task) runTask(c); else decide(c);
+    if (c.path.length && cn && hasTech(cn, 'roads') && R() < 0.45) { const dx = c.x - cn.cap.x, dy = c.y - cn.cap.y; if (dx * dx + dy * dy < 196) moveStep(c); }
   }
   if (S.t % 10 === 0) births();
   if (S.t % 20 === 0) nationChecks();
@@ -669,7 +853,8 @@ function advance(state, n, hooks) { use(state); HK = hooks || {}; for (let i = 0
 
 /* ---------- AI intents ---------- */
 const JR_KEEP = 5, JR_CHARS = 300;
-const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest'];
+const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest', 'teach', 'learn', 'trade', 'gift', 'reconcile', 'invent', 'festival'];
+const DIPLO = ['ally', 'trade', 'share', 'rival'];
 function applyIntents(state, list, untilTicks, meta) {
   use(state);
   let applied = 0;
@@ -679,6 +864,12 @@ function applyIntents(state, list, untilTicks, meta) {
     const laws = {}; if (a.laws && typeof a.laws === 'object') for (const k in a.laws) if (LAWS[k]) laws[k] = a.laws[k] > 0 ? 1 : -1;
     c.ai = { goal: GOALS.includes(a.goal) ? a.goal : '', talk: byId[a.talk] && a.talk !== c.id ? +a.talk : 0, say, reply: a.reply ? String(a.reply).slice(0, 70) : '',
       pair: byId[a.pair] && a.pair !== c.id ? +a.pair : 0, vote: byId[a.vote] ? +a.vote : 0, laws, propose: LAWS[a.propose] ? a.propose : '', until: S.t + untilTicks, think: a.think ? String(a.think).slice(0, 120) : '' };
+    const n = natOf(c), tg = +a.target;
+    c.ai.target = byId[tg] && byId[tg].alive && tg !== c.id ? tg : 0;
+    c.ai.invent = n && typeof a.invent === 'string' && TECH[a.invent] && availTech(n).includes(a.invent) ? a.invent : '';
+    c.ai.hits = 0;
+    if (n && n.leader === c.id && a.diplo && typeof a.diplo === 'object') { const d = {}; for (const k in a.diplo) { const o = S.nats[k]; if (o && o.alive && o.id !== n.id && DIPLO.includes(a.diplo[k])) d[o.id] = a.diplo[k]; } if (Object.keys(d).length) c.ai.diplo = d; }
+    if (c.ai.goal === 'festival' && !(n && n.leader === c.id)) c.ai.goal = 'social';
     const jl = (Array.isArray(a.journal) ? a.journal : a.journal ? [a.journal] : []).map(x => String(x).replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, JR_CHARS);
     if (jl) { c.jr = c.jr || []; c.jr.push({ t: S.t, text: jl }); if (c.jr.length > JR_KEEP) c.jr.splice(0, c.jr.length - JR_KEEP); }
     applied++;
@@ -701,25 +892,27 @@ function recordMirror(state, entries, meta) {
 function brief(state) {
   use(state);
   const al = alive();
-  const nats = Object.values(S.nats).filter(n => n.alive).map(n => ({ id: n.id, name: n.name, leader: n.leader, laws: n.laws.map(l => l.id), pop: members(n).length, store_food: Math.round(n.store.f), election_in_years: r2((n.nextElection - S.t) / YEAR), ties: n.ties }));
+  const nats = Object.values(S.nats).filter(n => n.alive).map(n => ({ id: n.id, name: n.name, leader: n.leader, laws: n.laws.map(l => l.id), pop: members(n).length, store: { f: Math.round(n.store.f), w: Math.round(n.store.w), s: Math.round(n.store.s) }, election_in_years: r2((n.nextElection - S.t) / YEAR), ties: n.ties, tech: Object.keys(n.tech), researching: n.rt ? `${n.rt} ${Math.round(100 * (n.prog[n.rt] || 0) / TECH[n.rt].cost)}%` : '', can_research: availTech(n), festival_ready: !n.fest && S.t - n.lastFest >= YEAR * 0.75 }));
   const cits = al.filter(c => ageOf(c) >= 12).map(c => {
     const rel = Object.entries(c.rel).filter(([k]) => byId[k] && byId[k].alive).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `${k}:${v.toFixed(2)}`).join(' ');
-    const hh = hhOf(c);
-    return `${c.id}|${c.name}|age ${Math.floor(ageOf(c))}|tr c${c.tr.coop.toFixed(1)} a${c.tr.amb.toFixed(1)} u${c.tr.cur.toFixed(1)} g${c.tr.agg.toFixed(1)} k${c.tr.gen.toFixed(1)}|needs f${Math.round(c.n.f)} e${Math.round(c.n.e)} s${Math.round(c.n.s)}|nat ${c.nat || '-'}|partner ${c.partner || '-'}|kids ${c.kids.filter(k => byId[k] && byId[k].alive).length}|home ${hh && hh.home ? 'yes' : 'no'}|rel ${rel}`;
+    const hh = hhOf(c), bonds = { friends: [], rivals: [] };
+    for (const k in S.bonds) { const [x, y] = k.split('-').map(Number); if (x === c.id || y === c.id) bonds[S.bonds[k]].push(x === c.id ? y : x); }
+    const extra = `|skill f${c.sk.f.toFixed(1)} w${c.sk.w.toFixed(1)} s${c.sk.s.toFixed(1)} b${c.sk.b.toFixed(1)}|edu ${c.edu.toFixed(1)}${c.mentor ? '|mentor ' + c.mentor : ''}${bonds.friends.length ? '|friends ' + bonds.friends.slice(0, 4).join(',') : ''}${bonds.rivals.length ? '|rivals ' + bonds.rivals.slice(0, 3).join(',') : ''}|carry f${c.inv.f} w${c.inv.w} s${c.inv.s}`;
+    return `${c.id}|${c.name}|age ${Math.floor(ageOf(c))}|tr c${c.tr.coop.toFixed(1)} a${c.tr.amb.toFixed(1)} u${c.tr.cur.toFixed(1)} g${c.tr.agg.toFixed(1)} k${c.tr.gen.toFixed(1)}|needs f${Math.round(c.n.f)} e${Math.round(c.n.e)} s${Math.round(c.n.s)}|nat ${c.nat || '-'}|partner ${c.partner || '-'}|kids ${c.kids.filter(k => byId[k] && byId[k].alive).length}|home ${hh && hh.home ? 'yes' : 'no'}|rel ${rel}${extra}`;
   });
-  return { year: yearOf(S.t), season: SEASONS[season()], population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name])), citizens: cits,
+  return { year: yearOf(S.t), season: SEASONS[season()], population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name + (v.tech ? ' (needs ' + v.tech + ')' : '')])), techs: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name + (v.req.length ? ' (needs ' + v.req.join('+') + ')' : '')])), citizens: cits,
     recent: S.events.slice(-8).map(e => e.text) };
 }
 function summary(state) {
   use(state);
   const al = alive(), ns = Object.values(S.nats);
   return { year: yearOf(S.t), t: S.t, pop: al.length, births: S.stats.births, deaths: S.stats.deaths, households: S.stats.households, gens: al.reduce((m, c) => Math.max(m, c.gen), 0),
-    nations: ns.filter(n => n.alive).map(n => ({ name: n.name, leader: (byId[n.leader] || {}).name, laws: n.laws.map(l => LAWS[l.id].name), pop: members(n).length, ties: n.ties })), fallen: ns.filter(n => !n.alive).map(n => n.name), laws: S.stats.laws, elections: S.stats.elections };
+    nations: ns.filter(n => n.alive).map(n => ({ name: n.name, leader: (byId[n.leader] || {}).name, laws: n.laws.map(l => LAWS[l.id].name), pop: members(n).length, ties: n.ties, tech: Object.keys(n.tech || {}) })), fallen: ns.filter(n => !n.alive).map(n => n.name), laws: S.stats.laws, elections: S.stats.elections, inventions: S.stats.inventions || 0, gifts: S.stats.gifts || 0, lessons: S.stats.lessons || 0, festivals: S.stats.festivals || 0, quarrels: S.stats.quarrels || 0, trades: S.stats.trades || 0, bonds: Object.values(S.bonds || {}).reduce((o, v) => (o[v] = (o[v] || 0) + 1, o), {}) };
 }
 
 const TICK_MS = 3000; // live worlds: one tick per 3 real seconds (a year is 12 minutes)
 const API = { TICK_MS, W, H, N, YEAR, SEASON, CAP, WATER, GRASS, FIELD, FOREST, STONE, SEASONS, LAWS, BTYPES, GOALS, TR,
-  create, advance, applyIntents, brief, summary, journalOf, recordMirror, JR_KEEP, JR_CHARS, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
+  TECH, SKN, DIPLO, hasTech: (n, id) => hasTech(n, id), availTech: n => availTech(n), create, advance, applyIntents, brief, summary, journalOf, recordMirror, JR_KEEP, JR_CHARS, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
   byId: id => byId[id], members: n => members(n) };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BN = API;
 })(typeof self !== 'undefined' ? self : this);

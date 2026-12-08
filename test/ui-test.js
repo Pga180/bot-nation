@@ -1,7 +1,7 @@
 const { chromium } = require('/workspace/campus-app/test/node_modules/playwright-core');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const url = 'file:///workspace/bot-nation/bot-nation.html?mode=sandbox&new=1';
+  const url = 'file://' + require('path').join(__dirname, '..', 'bot-nation.html') + '?mode=sandbox&new=1';
   const errs = [];
   const run = async (name, vp, opts) => {
     const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: opts.dpr || 1, isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
@@ -23,7 +23,7 @@ const { chromium } = require('/workspace/campus-app/test/node_modules/playwright
     await p.evaluate(() => { for (let i = 0; i < 25; i++) self.BNApp.step(1); });
     await p.waitForTimeout(400);
     const nb = await p.evaluate(() => self.BNApp.bubbles());
-    await p.screenshot({ path: `/workspace/bot-nation/preview-${name}.png` });
+    await p.screenshot({ path: require('path').join(process.env.OUT || require('path').join(__dirname, '..'), `preview-${name}.png`) });
     console.log(name, res.trace); console.log('  summary', JSON.stringify(res.sum).slice(0, 500)); console.log('  bubbles alive', nb);
     await ctx.close();
   };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#11151c">
-<meta name="description" content="Bot Nation: seven little bots live, raise families and build nations, live.">
+<meta name="description" content="Bot Nation: a live 3D world where little bots raise families, invent, trade and build nations.">
 <title>Bot Nation</title>
 <!--PWA-->
 <style>/*CSS*/</style>
@@ -24,20 +24,21 @@
   </header>
   <main>
     <section id="mapWrap">
-      <canvas id="map"></canvas>
+      <canvas id="gl" hidden></canvas><canvas id="map"></canvas>
       <div class="mapUI">
-        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button>
+        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button><button id="zrot" class="btn round" title="Rotate view" hidden>⟳</button><button id="viewBtn" class="btn round small" title="Switch view">2D</button>
       </div>
       <div id="legend"><span><i style="background:#3b7dd8"></i>Water</span><span><i style="background:#2f7d43"></i>Forest</span><span><i style="background:#d9c35a"></i>Fields</span><span><i style="background:#8f9488"></i>Stone hills</span></div>
       <div id="toast" hidden></div>
     </section>
     <aside id="side">
-      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button><button data-tab="mirror">Mirror</button></nav>
+      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button><button data-tab="tech">Tech</button><button data-tab="mirror">Mirror</button></nav>
       <div id="panes">
-        <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
+        <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="social">Social</button><button data-f="tech">Tech</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
         <div class="pane" id="p-census"></div>
         <div class="pane" id="p-nations"></div>
         <div class="pane" id="p-cit"><div class="empty">Tap a citizen on the map to see their life.</div></div>
+        <div class="pane" id="p-tech"></div>
         <div class="pane" id="p-mirror"></div>
       </div>
     </aside>
@@ -48,11 +49,16 @@
     <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
     <p><b>Live world:</b> everyone sees the same world. A server advances it every 15 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
     <p><b>Journals &amp; the Mirror:</b> when the AI minds are on, each citizen keeps a short private journal that carries forward from one round to the next, and you can read it on their profile. About once a day a few citizens (the leaders and some others) are each asked the same open question, and their answers are collected in the Mirror tab.</p>
+    <p><b>3D world:</b> the valley is drawn in 3D, with hills, forests and water, a day and night cycle, and buildings that grow from thatch to stone as a nation learns more. Use the 2D button for the flat map.</p>
+    <p><b>Living together:</b> bots trade goods, give gifts, teach apprentices their skills, argue and make up, and form lasting friendships and rivalries. Leaders throw festivals and make deals with other nations.</p>
+    <p><b>Inventions:</b> each nation researches its own tech tree (fire, pottery, farming, the wheel, writing, bronze, the mill, roads, medicine, the library). Curious, educated citizens and schools speed it up, every invention has a real effect, and allies can share what they know. See the Tech tab.</p>
     <p><b>Sandbox:</b> your own private world with speed controls, saved in this browser.</p>
-    <p class="muted">Pinch or scroll to zoom, drag to pan, tap a bot to follow them.</p>
+    <p class="muted">Drag to pan, pinch or scroll to zoom, twist with two fingers (or right-drag) to rotate and tilt, and tap a bot to see their life.</p>
     <button class="btn" id="aboutClose">Got it</button></div></div>
 </div>
+<script>/*THREE*/</script>
 <script>/*SIM*/</script>
+<script>/*R3D*/</script>
 <script>/*APP*/</script>
 </body>
 </html>

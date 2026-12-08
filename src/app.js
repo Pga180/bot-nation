@@ -10,7 +10,7 @@ const T = 16;                  // world px per tile
 const $ = s => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const prefs = Object.assign({ mode: 'live', speed: 1 }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+const prefs = Object.assign({ mode: 'live', speed: 1, view: '3d' }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
 const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
 let S = null, mode = prefs.mode, speed = prefs.speed, base = null, acc = 0, busy = false;
@@ -19,13 +19,14 @@ let bubbles = [], talkLog = [], sel = 0, follow = false, liveOk = false, lastRev
 let terrainCv = null, terrainAt = -999, terrainSeason = -1, terrainPop = -1, terrainNat = '';
 const cam = { x: 0, y: 0, z: 1, fit: 1 };
 let dirtyPanels = true, chronFilter = 'all', tab = 'chron';
+let r3 = null, view3d = false, r3Fitted = false, fixedTime;
 
 /* ---------- hooks from the engine ---------- */
 let quiet = false;
 const hooks = {
   say(id, text, to) { if (quiet) return; const now = performance.now(); bubbles.push({ id, text, to, at: now }); if (bubbles.length > 40) bubbles.shift();
     talkLog.push({ t: S.t, id, to, text }); if (talkLog.length > 150) talkLog.shift(); if (chronFilter === 'talk') dirtyPanels = true; },
-  ev(e) { if (quiet) return; addChron(e, true); dirtyPanels = true; if (/birth|nation|election|law|death|marriage/.test(e.type) && Math.random() < 0.5) toast(icon(e.type) + ' ' + e.text); },
+  ev(e) { if (quiet) return; addChron(e, true); dirtyPanels = true; if ((/birth|nation|election|law|death|marriage|festival/.test(e.type) && Math.random() < 0.5) || e.type === 'tech') toast(icon(e.type) + ' ' + e.text); },
 };
 function step(n) { for (const c of S.cits) if (c.alive) prev[c.id] = [c.x, c.y]; BN.advance(S, n || 1, hooks); lastTickPerf = performance.now(); }
 
@@ -119,7 +120,7 @@ function startSandbox(fresh) {
   if (n > 20) catchUp(n, 'Catching up…', saveSandbox);
 }
 function saveSandbox() { if (mode !== 'sandbox' || !S || busy) return; try { localStorage.setItem(SB_KEY, JSON.stringify({ state: S, savedAt: Date.now(), speed })); } catch (e) {} }
-function loadState(st) { S = st; BN.use(S); prev = {}; bubbles = []; sel = 0; follow = false; terrainAt = -999; rebuildChron(); fitCam(); dirtyPanels = true; }
+function loadState(st) { S = st; BN.use(S); prev = {}; bubbles = []; sel = 0; follow = false; terrainAt = -999; rebuildChron(); fitCam(); if (r3) { r3.fit(); focusCapital(); } dirtyPanels = true; }
 function setModeUI() {
   const live = mode === 'live';
   $('#liveBox').hidden = !live; $('#speedBox').hidden = live; $('#newBtn').hidden = live;
@@ -130,7 +131,7 @@ function setModeUI() {
 
 /* ---------- map ---------- */
 const cv = $('#map'), ctx = cv.getContext('2d');
-function resize() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); cv.dpr = d; const z0 = cam.fit; computeFit(); if (cam.z === z0 || cam.z < cam.fit * 0.9) fitCam(); }
+function resize() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); cv.dpr = d; if (r3 && r.width > 0) { r3.resize(r.width, r.height); if (!r3Fitted) { r3Fitted = true; r3.fit(); focusCapital(); } } const z0 = cam.fit; computeFit(); if (cam.z === z0 || cam.z < cam.fit * 0.9) fitCam(); }
 function computeFit() { const r = cv.getBoundingClientRect(); cam.fit = Math.min(r.width / (BN.W * T), r.height / (BN.H * T)) * 0.98; }
 function fitCam() { computeFit(); const r = cv.getBoundingClientRect(); const cover = Math.max(r.width / (BN.W * T), r.height / (BN.H * T));
   cam.z = cover / cam.fit > 1.35 ? cover : cam.fit; cam.x = BN.W * T / 2; cam.y = BN.H * T / 2;
@@ -225,6 +226,7 @@ function leaderSet() { const s = new Set(); for (const id in S.nats) { const n =
 function posOf(c, f) { const p = prev[c.id]; if (!p) return [c.x, c.y]; return [p[0] + (c.x - p[0]) * f, p[1] + (c.y - p[1]) * f]; }
 function wrapText(g, text, maxW) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 3); }
 function draw(now) {
+  if (view3d && r3) return draw3d(now);
   const W = cv.width, H = cv.height, d = cv.dpr || 1;
   if (S.t - terrainAt >= 30 || BN.seasonOf(S.t) !== terrainSeason) buildTerrain();
   const f = Math.max(0, Math.min(1, (now - lastTickPerf) / Math.max(16, tickLen)));
@@ -251,14 +253,18 @@ function draw(now) {
   if (cam.z * T >= 30 || sel) { ctx.font = '600 5.5px system-ui'; ctx.textAlign = 'center'; for (const c of al) { if (!(cam.z * T >= 30 || c.id === sel)) continue; const [sx, sy] = pos[c.id]; ctx.fillStyle = '#000a'; ctx.fillText(c.name, sx + 0.4, sy + 11.4); ctx.fillStyle = '#fff'; ctx.fillText(c.name, sx, sy + 11); } }
   // bubbles (screen space so they stay readable)
   ctx.setTransform(d, 0, 0, d, 0, 0);
+  drawBubbles(now, id => pos[id] ? [cv.getBoundingClientRect().width / 2 + (pos[id][0] - cam.x) * cam.z, cv.getBoundingClientRect().height / 2 + (pos[id][1] - cam.y) * cam.z - T * cam.z * 0.62 - 6] : null);
+  updateHeader();
+}
+function drawBubbles(now, scr) {
   const life = mode === 'live' ? 15000 : Math.max(1800, 6000 / Math.sqrt(Math.max(1, speed)));
   bubbles = bubbles.filter(b => now - b.at < life);
   const latest = {}; for (const b of bubbles) latest[b.id] = b;
-  const show = Object.values(latest).filter(b => pos[b.id]).sort((a, b) => (b.id === sel) - (a.id === sel) || b.at - a.at).slice(0, 7);
+  const show = Object.values(latest).filter(b => scr(b.id)).sort((a, b) => (b.id === sel) - (a.id === sel) || b.at - a.at).slice(0, 7);
   ctx.font = '500 12px system-ui'; const placed = [];
   const r = cv.getBoundingClientRect();
   for (const b of show) {
-    const [wx, wy] = pos[b.id]; let x = r.width / 2 + (wx - cam.x) * cam.z, y = r.height / 2 + (wy - cam.y) * cam.z - T * cam.z * 0.62 - 6;
+    let [x, y] = scr(b.id);
     if (x < -50 || y < -50 || x > r.width + 50 || y > r.height + 80) continue;
     const lines = wrapText(ctx, b.text, 150), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 16, bh = lines.length * 15 + 8;
     let bx = Math.max(4, Math.min(r.width - bw - 4, x - bw / 2)), by = y - bh;
@@ -273,19 +279,34 @@ function draw(now) {
     ctx.fillStyle = '#1b1f27'; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, bx + 9, by + 16 + i * 15));
     ctx.globalAlpha = 1;
   }
+}
+function draw3d(now) {
+  const f = Math.max(0, Math.min(1, (now - lastTickPerf) / Math.max(16, tickLen))), L = leaderSet();
+  r3.render(S, now, { sel, follow, leaders: L, fixedTime, pos: c => posOf(c, f), prevOf: c => prev[c.id], moving: c => !!(prev[c.id] && (prev[c.id][0] !== c.x || prev[c.id][1] !== c.y)) });
+  const d = cv.dpr || 1; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(d, 0, 0, d, 0, 0);
+  // nation banners above capitals
+  ctx.font = '600 12px system-ui'; ctx.textAlign = 'center';
+  for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; const p = r3.projectTile(n.cap.x, n.cap.y, 2.4); if (!p) continue; const w = ctx.measureText(n.short).width + 14; ctx.fillStyle = '#11151cd0'; ctx.fillRect(p[0] - w / 2, p[1] - 11, w, 18); ctx.fillStyle = n.col[0]; ctx.fillRect(p[0] - w / 2, p[1] - 11, 3, 18); ctx.fillStyle = '#fff'; ctx.fillText(n.short, p[0] + 1, p[1] + 3); }
+  // names when close, and always for the selected citizen
+  const close = r3.cam.dist < 24; ctx.font = '600 11px system-ui';
+  for (const c of S.cits) { if (!c.alive || !(close || c.id === sel)) continue; const p = r3.project(c.id); if (!p) continue; ctx.fillStyle = '#000b'; ctx.fillText(c.name, p[0] + 1, p[1] - 3); ctx.fillStyle = c.id === sel ? '#ffe27a' : '#fff'; ctx.fillText(c.name, p[0], p[1] - 4); }
+  ctx.font = '500 12px system-ui';
+  drawBubbles(now, id => { const p = r3.project(id); return p ? [p[0], p[1] - (close || id === sel ? 16 : 4)] : null; });
   updateHeader();
 }
+function focusCapital() { if (!r3 || !S) return; const n = Object.values(S.nats).find(n => n.alive); const c = n ? n.cap : S.camp; r3.focus(c.x, c.y); }
 
 /* ---------- input ---------- */
 const ptrs = new Map(); let dragged = false, pinch0 = null;
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); dragged = false; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; } });
-cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+cv.addEventListener('contextmenu', e => { if (view3d) e.preventDefault(); });
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); if (view3d && r3) { r3.gestures.down(e); return; } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); dragged = false; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; } });
+cv.addEventListener('pointermove', e => { if (view3d && r3) { if (r3.gestures.move(e)) { follow = false; cv.classList.add('drag'); } return; } const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; const dd = Math.hypot(a.x - b.x, a.y - b.y); cam.z = Math.max(cam.fit * 0.9, Math.min(5, pinch0.z * dd / pinch0.d)); dragged = true; return; }
   if (Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0) > 6) { dragged = true; follow = false; cv.classList.add('drag'); }
   if (dragged) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; } });
-const up = e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); cv.classList.remove('drag'); if (ptrs.size < 2) pinch0 = null; if (p && !dragged) pick(e); };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch0 = null; });
-cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); const mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2; const wx = cam.x + mx / cam.z, wy = cam.y + my / cam.z;
+const up = e => { if (view3d && r3) { r3.gestures.up(e); cv.classList.remove('drag'); return; } const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); cv.classList.remove('drag'); if (ptrs.size < 2) pinch0 = null; if (p && !dragged) pick(e); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch0 = null; if (view3d && r3) r3.gestures.up(Object.assign({}, { pointerId: e.pointerId })); });
+cv.addEventListener('wheel', e => { e.preventDefault(); if (view3d && r3) { r3.gestures.wheel(e); return; } const r = cv.getBoundingClientRect(); const mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2; const wx = cam.x + mx / cam.z, wy = cam.y + my / cam.z;
   cam.z = Math.max(cam.fit * 0.9, Math.min(5, cam.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.x = wx - mx / cam.z; cam.y = wy - my / cam.z; }, { passive: false });
 function pick(e) {
   const r = cv.getBoundingClientRect(); const wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z;
@@ -294,15 +315,26 @@ function pick(e) {
   if (best) select(best, true);
 }
 function select(id, fromMap) { sel = id; follow = false; setTab('cit'); dirtyPanels = true; renderPanels();
+  if (!fromMap && view3d && r3) { const c = BN.byId(id); if (c && c.alive) r3.focus(c.x, c.y, Math.min(r3.cam.dist, 22)); return; }
   if (!fromMap) { const c = BN.byId(id); if (c && c.alive) { cam.x = (c.x + 0.5) * T; cam.y = (c.y + 0.5) * T; if (cam.z < cam.fit * 1.8) cam.z = cam.fit * 1.8; } } }
-$('#zin').onclick = () => { cam.z = Math.min(5, cam.z * 1.3); };
-$('#zout').onclick = () => { cam.z = Math.max(cam.fit * 0.9, cam.z / 1.3); };
-$('#zfit').onclick = () => { follow = false; fitCam(); };
+$('#zin').onclick = () => { if (view3d && r3) return r3.zoom(1 / 1.3); cam.z = Math.min(5, cam.z * 1.3); };
+$('#zout').onclick = () => { if (view3d && r3) return r3.zoom(1.3); cam.z = Math.max(cam.fit * 0.9, cam.z / 1.3); };
+$('#zfit').onclick = () => { follow = false; if (view3d && r3) { r3.fit(); return; } fitCam(); };
+$('#zrot').onclick = () => { if (r3) r3.rotate(Math.PI / 4); };
+$('#viewBtn').onclick = () => setView(!view3d);
+function setView(on) {
+  if (on && !r3) { try { if (self.BN3D && BN3D.supported()) { r3 = BN3D.create($('#gl'), BN); r3.gestures.onTap = e => { const r = cv.getBoundingClientRect(); const id = r3.pick(e.clientX - r.left, e.clientY - r.top); if (id) select(id, true); }; r3Fitted = false; } } catch (err) { r3 = null; console.error('3D view failed: ' + (err && err.message)); } }
+  view3d = !!(on && r3); prefs.view = view3d ? '3d' : '2d'; savePrefs();
+  $('#gl').hidden = !view3d; $('#mapWrap').classList.toggle('v3', view3d); $('#zrot').hidden = !view3d;
+  $('#viewBtn').textContent = view3d ? '2D' : '3D'; $('#viewBtn').title = view3d ? 'Switch to the flat map' : 'Switch to the 3D world';
+  if (on && !r3) toast('3D needs WebGL, which this browser does not offer, so you are on the flat map.');
+  resize();
+}
 
 /* ---------- chronicle ---------- */
-const ICONS = { birth: '🍼', marriage: '🏡', death: '🕯️', age: '🎓', nation: '🏛️', election: '🗳️', law: '📜', diplomacy: '🤝', crime: '⚖️', build: '🔨', trade: '⚖', misc: '✨', talk: '💬' };
+const ICONS = { tech: '💡', festival: '🎉', teach: '📚', gift: '🎁', social: '🫂', birth: '🍼', marriage: '🏡', death: '🕯️', age: '🎓', nation: '🏛️', election: '🗳️', law: '📜', diplomacy: '🤝', crime: '⚖️', build: '🔨', trade: '⚖', misc: '✨', talk: '💬' };
 const icon = t => ICONS[t] || '•';
-const GROUP = { birth: 'life', marriage: 'life', death: 'life', age: 'life', nation: 'pol', election: 'pol', law: 'pol', diplomacy: 'pol', crime: 'pol', build: 'work', trade: 'work', misc: 'work' };
+const GROUP = { tech: 'tech', festival: 'social', teach: 'social', gift: 'social', social: 'social', birth: 'life', marriage: 'life', death: 'life', age: 'life', nation: 'pol', election: 'pol', law: 'pol', diplomacy: 'pol', crime: 'pol', build: 'work', trade: 'work', misc: 'work' };
 function when(t) { return `Year ${BN.yearOf(t)} · ${BN.SEASONS[BN.seasonOf(t)]}`; }
 function chronItem(e, isNew) {
   const li = el('li', isNew ? 'new' : '');
@@ -335,7 +367,7 @@ function who(c, extra) { if (!c) return ''; return `<span class="who ${c.alive ?
 function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
 function renderPanels() {
   if (!S) return; dirtyPanels = false;
-  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror();
+  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror(); else if (tab === 'tech') renderTech();
 }
 function updateHeader() {
   if (!S) return;
@@ -405,6 +437,7 @@ function renderNations() {
     return `<div class="nat"><div class="hd">${flag(n)}<div><b>${esc(n.name)}</b><small>${esc(n.gov)} · founded ${when(n.founded)} · ${ms.length} citizens</small></div></div>
       <p style="margin:10px 0 4px">Leader: ${L ? who(L, ' 👑') : '<span class="muted">none</span>'} <span class="muted" style="font-size:12px">· next election ${when(n.nextElection)}</span></p>
       ${ties ? '<div>' + ties + '</div>' : ''}
+      <p class="muted" style="font-size:12px;margin:8px 0 0">💡 ${Object.keys(n.tech || {}).length}/${Object.keys(BN.TECH).length} technologies${n.rt ? ' · researching ' + esc(BN.TECH[n.rt].name) : ''} · 🤝 ${n.trades || 0} caravans${n.fest && S.t < n.fest.until ? ' · 🎉 festival on now!' : ''}</p>
       <h3>Laws</h3>${n.laws.length ? n.laws.map(l => { const d = BN.LAWS[l.id]; return `<div class="law"><span><b>${esc(d.name)}</b><br><small>${esc(d.desc)}</small></span><span class="tally">${l.yes}–${l.no}</span></div>`; }).join('') : '<p class="muted">No laws yet.</p>'}
       <h3>Buildings</h3><p>${blds.length ? blds.map(b => `<span class="tag">${b.done ? '' : '🚧 '}${esc(BN.BTYPES[b.type].name)}</span>`).join('') : '<span class="muted">None yet</span>'}</p>
       <h3>Recent votes</h3>${n.votes.slice(-4).reverse().map(v => `<div class="law"><span>${v.kind === 'election' ? '🗳️' : '📜'} ${esc(v.text)}</span><small>${when(v.t)}</small></div>`).join('') || '<p class="muted">None yet.</p>'}
@@ -422,6 +455,37 @@ function journalHtml(c) {
   else h += `<p class="muted">${on ? (c.alive ? 'Nothing written yet. Entries appear after this citizen’s next round of thinking.' : 'No entries were kept.') : 'No journal. Journals are written by the AI minds, which are off in this world (' + (mode === 'live' ? 'the live world is on scripted habits right now' : 'sandbox worlds always use scripted habits') + ').'}</p>`;
   return h;
 }
+let techNat = '';
+function renderTech() {
+  const p = $('#p-tech'), nats = Object.values(S.nats).filter(n => n.alive), TT = BN.TECH, ids = Object.keys(TT);
+  if (!nats.length) { p.innerHTML = '<div class="empty">Inventions start once a nation is founded. Curious, educated citizens and schools drive research.</div>'; return; }
+  if (!nats.some(n => n.id == techNat)) techNat = nats[0].id;
+  const n = S.nats[techNat], av = BN.availTech(n), maxTier = Math.max(...ids.map(id => TT[id].tier));
+  const cols = []; for (let t = 0; t <= maxTier; t++) cols.push(ids.filter(id => TT[id].tier === t));
+  const NW = 84, NH = 50, GX = 8, GY = 30, per = Math.max(...cols.map(c => c.length)), Wd = per * (NW + GX) - GX + 4, Hd = cols.length * (NH + GY) + 4;
+  const at = {}; cols.forEach((c, i) => c.forEach((id, j) => { const off = (per - c.length) * (NW + GX) / 2; at[id] = [2 + off + j * (NW + GX), 18 + i * (NH + GY)]; }));
+  const st = id => n.tech[id] ? 'known' : id === n.rt ? 'res' : av.includes(id) ? 'avail' : 'locked';
+  let svg = `<svg class="ttree" viewBox="0 0 ${Wd} ${Hd}" width="100%" style="max-width:${Wd * 1.25}px">`;
+  cols.forEach((c, i) => svg += `<text x="2" y="${12 + i * (NH + GY)}" class="tier">${['Dawn', 'Craft', 'Ideas', 'Metal', 'Learning'][i] || 'Tier ' + i}</text>`);
+  for (const id of ids) for (const r of TT[id].req) { const [x1, y1] = at[r], [x2, y2] = at[id]; svg += `<path d="M${x1 + NW / 2} ${y1 + NH} C${x1 + NW / 2} ${y1 + NH + 16} ${x2 + NW / 2} ${y2 - 16} ${x2 + NW / 2} ${y2}" class="lk ${n.tech[r] ? 'on' : ''}"/>`; }
+  for (const id of ids) { const [x, y] = at[id], T2 = TT[id], s2 = st(id), pr = Math.min(1, (n.prog[id] || 0) / T2.cost);
+    svg += `<g class="tn ${s2}" data-tech="${id}" transform="translate(${x} ${y})"><rect width="${NW}" height="${NH}" rx="9"/><text x="7" y="19" class="ic">${T2.icon}</text><text x="27" y="19" class="nm">${esc(T2.name.replace(/^The /, ''))}</text>`
+      + (s2 === 'known' ? `<text x="7" y="39" class="sb">✓ ${esc(n.tech[id].by ? n.tech[id].name : n.tech[id].name === 'the founders' ? 'founders' : 'shared')}</text>` : `<rect x="7" y="33" width="${NW - 14}" height="6" rx="3" class="pb"/><rect x="7" y="33" width="${(NW - 14) * pr}" height="6" rx="3" class="pf"/>`) + '</g>'; }
+  svg += '</svg>';
+  const known = ids.filter(id => n.tech[id]), others = nats.filter(o => o !== n);
+  const chips = nats.map(o => `<button class="nchip ${o === n ? 'on' : ''}" data-nat="${o.id}"><i style="background:${o.col[0]}"></i>${esc(o.short)} <span>${Object.keys(o.tech).length}/${ids.length}</span></button>`).join('');
+  const resLine = !n.rt && av.length ? 'Choosing what to research next…' : n.rt ? `Researching <b>${TT[n.rt].icon} ${esc(TT[n.rt].name)}</b>: ${Math.round(Math.min(1, (n.prog[n.rt] || 0) / TT[n.rt].cost) * 100)}%` : 'Nothing left to research right now.';
+  const top = Object.entries(n.rc || {}).map(([id, v]) => [BN.byId(+id), v]).filter(([c]) => c && c.alive).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  p.innerHTML = `<div class="nchips">${chips}</div><p class="muted" style="margin:6px 0 8px">${resLine}${top.length ? '<br>Leading minds: ' + top.map(([c]) => who(c)).join(' ') : ''}</p>
+    <div class="ttwrap">${svg}</div>
+    <div class="tlegend"><span class="k known">known</span><span class="k res">researching</span><span class="k avail">available</span><span class="k locked">locked</span></div>
+    <h3>What ${esc(n.short)} knows</h3>${known.map(id => { const t = n.tech[id], c = t.by ? BN.byId(t.by) : null; return `<div class="tcard"><span class="ic">${TT[id].icon}</span><span><b>${esc(TT[id].name)}</b> <small class="muted">${t.by ? 'invented by ' + (c ? who(c) : esc(t.name)) : esc(t.name === 'the founders' ? 'known since the founding' : 'learned from ' + t.name)} · ${when(t.t)}</small><br><small>${esc(TT[id].desc)}</small></span></div>`; }).join('')}
+    ${others.length ? `<h3>Neighbors</h3>${others.map(o => `<p style="margin:4px 0">${esc(o.short)}: ${Object.keys(o.tech).map(id => TT[id].icon).join(' ')} <span class="muted">(${Object.keys(o.tech).length})</span></p>`).join('')}` : ''}
+    <p class="muted" style="font-size:12px">Curious and educated citizens, schools and libraries push research. Allies (and trading partners with markets) can share discoveries.</p>`;
+  p.querySelectorAll('.nchip').forEach(b => b.onclick = () => { techNat = b.dataset.nat; renderTech(); });
+  p.querySelectorAll('.tn').forEach(g => g.onclick = () => { const id = g.dataset.tech; toast(`${TT[id].icon} ${TT[id].name}: ${TT[id].desc}${TT[id].req.length ? ' Needs ' + TT[id].req.map(r => TT[r].name).join(' + ') + '.' : ''}`); });
+  bindWho(p);
+}
 function renderMirror() {
   const p = $('#p-mirror'), m = (S.mirror || []).slice();
   const intro = `<div class="mq"><b>The Mirror</b><span class="muted">A few citizens (the leaders and some others) are each asked the same open question, separately, with only their own situation and journal as context. Their answers are written in their own voice by the AI minds, so they say as much about the model as about the citizen.</span></div>`;
@@ -434,7 +498,19 @@ function renderMirror() {
   }).join('');
   bindWho(p);
 }
-const TASKS = { gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
+function learnHtml(c) {
+  const m = c.mentor ? BN.byId(c.mentor) : null, aps = S.cits.filter(x => x.mentor === c.id && x.alive);
+  const inv = []; for (const id in S.nats) { const n = S.nats[id]; for (const k in n.tech || {}) if (n.tech[k].by === c.id && !inv.includes(k)) inv.push(k); }
+  if (!m && !aps.length && !inv.length) return '';
+  return `<h3>Learning &amp; ideas</h3><p>${m ? 'Mentor: ' + who(m) + '<br>' : ''}${aps.length ? 'Apprentices: ' + aps.map(x => who(x)).join(' ') + '<br>' : ''}${inv.length ? 'Invented: ' + inv.map(k => `<span class="tag">${BN.TECH[k].icon} ${esc(BN.TECH[k].name)}</span>`).join('') : ''}</p>`;
+}
+function bondsHtml(c) {
+  const fr = [], rv = [];
+  for (const k in S.bonds || {}) { const [a, b] = k.split('-').map(Number); if (a !== c.id && b !== c.id) continue; const o = BN.byId(a === c.id ? b : a); if (!o) continue; (S.bonds[k] === 'friends' ? fr : rv).push(o); }
+  if (!fr.length && !rv.length) return '';
+  return `<h3>Lasting bonds</h3><div class="links">${fr.map(o => who(o, ' <span class="tag allied" style="margin:0">friend</span>')).join('')}${rv.map(o => who(o, ' <span class="tag rivals" style="margin:0">rival</span>')).join('')}</div>`;
+}
+const TASKS = { tinker: () => 'working on an invention', fest: () => 'celebrating at the festival', give: () => 'bringing a gift', gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
 function renderCit() {
   const p = $('#p-cit'); const c = sel ? BN.byId(sel) : null;
   if (!c) { p.innerHTML = '<div class="empty">Tap a citizen on the map to see their life.</div>'; return; }
@@ -451,10 +527,13 @@ function renderCit() {
     <div class="sub">${c.alive ? `Age ${age}` : 'Remembered'} · Generation ${c.gen} · ${n ? 'citizen of ' + esc(n.short) : 'no nation'}</div><div class="sub">Now: ${status}</div></div></div>
     ${c.alive ? `<button class="btn ghost follow" id="followBtn">${follow ? 'Stop following' : '📍 Follow on map'}</button>` : ''}
     <h3>Traits</h3><div class="bars">${BN.TR.map(k => bar(TRN[k][0], c.tr[k] * 100, TRN[k][1])).join('')}</div>
+    ${c.sk ? `<h3>Skills</h3><div class="bars">${bar('Farming', c.sk.f * 100, '#e9cf4a')}${bar('Woodcraft', c.sk.w * 100, '#b07a46')}${bar('Masonry', c.sk.s * 100, '#aab0bd')}${bar('Building', c.sk.b * 100, '#ff9f43')}${bar('Education', (c.edu || 0) * 100, '#29b6f6')}</div>` : ''}
+    ${learnHtml(c)}
     ${c.alive ? `<h3>Needs</h3><div class="bars">${bar('Food', c.n.f, '#ffd166')}${bar('Energy', c.n.e, '#29b6f6')}${bar('Company', c.n.s, '#b56cf0')}</div>` : ''}
     <h3>Family</h3>
     <p>${hh ? `<b>${esc(hh.name)}</b><br>` : ''}Partner: ${partner ? who(partner) : '<span class="muted">none</span>'}<br>Parents: ${parents.length ? parents.map(x => who(x)).join(' ') : `<span class="muted">${c.gen === 1 ? 'a founder' : 'not recorded'}</span>`}<br>Children: ${kids.length ? kids.map(x => who(x)).join(' ') : '<span class="muted">none</span>'}</p>
-    <h3>Friends &amp; rivals</h3><div class="links">${friends.map(([o, v]) => who(o, ` <span class="muted">+${v.toFixed(2)}</span>`)).join('') || '<span class="muted">no close friends yet</span>'}</div>
+    ${bondsHtml(c)}
+    <h3>Feelings</h3><div class="links">${friends.map(([o, v]) => who(o, ` <span class="muted">+${v.toFixed(2)}</span>`)).join('') || '<span class="muted">no close friends yet</span>'}</div>
     ${rivals.length ? `<div class="links" style="margin-top:6px">${rivals.map(([o, v]) => who(o, ` <span style="color:var(--bad)">${v.toFixed(2)}</span>`)).join('')}</div>` : ''}
     ${journalHtml(c)}
     <h3>Mind</h3><p class="muted">${mind ? `Plans come from the AI model (${esc((S.ai || {}).model || '')}). Goal: <b>${esc(c.ai.goal || 'free')}</b>${c.ai.think ? `. Thinking: “${esc(c.ai.think)}”` : ''}` : 'Following their own habits (scripted rules shaped by their traits).'}</p>
@@ -480,10 +559,11 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe($('#mapWrap'));
 document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === '+' || e.key === '=') $('#zin').click(); if (e.key === '-') $('#zout').click(); if (e.key === ' ' && mode === 'sandbox') { speed = speed ? 0 : 1; setModeUI(); e.preventDefault(); } });
 
 /* ---------- boot ---------- */
-resize();
 const q = new URLSearchParams(location.search);
+if (q.get('tod')) fixedTime = +q.get('tod');
+setView((q.get('view') || prefs.view) !== '2d');
 if (q.get('mode') === 'sandbox' || (prefs.mode === 'sandbox' && q.get('mode') !== 'live')) startSandbox(q.get('new') === '1'); else startLive();
 if (q.get('speed')) { speed = +q.get('speed'); setModeUI(); }
 requestAnimationFrame(frame);
-self.BNApp = { get S() { return S; }, select, setTab, step: n => step(n), get mode() { return mode; }, bubbles: () => bubbles.length, cam };
+self.BNApp = { get S() { return S; }, select, setTab, get r3() { return r3; }, get view3d() { return view3d; }, setView, step: n => step(n), get mode() { return mode; }, bubbles: () => bubbles.length, cam };
 })();
