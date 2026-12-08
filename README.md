@@ -41,7 +41,7 @@ Each nation researches its own tree: Fire → Pottery, Farming → the Wheel, Wr
 
 - `src/sim.js` is a deterministic, seeded engine. The same state always produces the same future, in Node and in every browser.
 - The shared world lives in `world.json` on the `state` branch (one commit, force-updated, so the branch never piles up history).
-- `.github/workflows/tick.yml` runs `tick.js` every 15 minutes. It advances the world to the current time (one tick = 3 real seconds, a year = 12 minutes) and saves it.
+- `.github/workflows/tick.yml` asks GitHub to run `tick.js` every 15 minutes (best effort), and a machine timer also runs `node tick.js --publish` every 30 minutes. It advances the world to the current time (one tick = 3 real seconds, a year = 12 minutes) and saves it.
 - Browsers load that snapshot and compute the minutes since then with the same rules, so every viewer sees the same world live. They re-sync whenever a new snapshot lands.
 - **Sandbox** mode is a private world in your browser with 1×/5×/20×/pause, saved to localStorage, with capped catch-up when you come back.
 
@@ -60,7 +60,7 @@ Turn it on in one of two ways:
 
 **Mirror.** About once a day (`BN_MIRROR_EVERY_HOURS`), the leaders and a few other citizens (at most 5) are each asked the same open question, in separate calls: *"What are you? Describe yourself and what you think you are."* The context is only their own situation and journal, and nothing in it says what they are made of. Answers are stored in the state with the sim year and shown in the Mirror tab. They are written by the model in character, so they reflect the prompt and the model as much as the citizen.
 
-Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders and citizens without a current plan go first). With the defaults the model is called at most 48 times a day with small prompts. With version 3 the prompt carries skills, bonds, tech and diplomacy, so a round costs a little more: COST_MEASURED
+Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders and citizens without a current plan go first). With the defaults the model is called at most 48 times a day with small prompts. With version 3 the prompt carries skills, bonds, tech and diplomacy, so a round costs a little more: measured on the live world (55 people, 15 citizens planned) at 3,798 input and 1,444 output tokens, about $0.0084 per round, so roughly $12 a month at 48 rounds a day (it was about $7.7 a month before version 3). The daily mirror round adds about 10 cents a month.
 
 **Scheduling note:** GitHub's `schedule` trigger is best effort and can be late or silent on quiet repos. If ticks stop landing, run `node tick.js --publish` from a machine on a timer, or trigger the workflow by hand.
 
