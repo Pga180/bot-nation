@@ -115,15 +115,18 @@ function create(canvas, BN) {
   /* ---------- buildings ---------- */
   const G = { box: new T3.BoxGeometry(1, 1, 1), pyr: new T3.ConeGeometry(0.72, 1, 4), cyl: new T3.CylinderGeometry(0.5, 0.5, 1, 10), cone: new T3.ConeGeometry(0.5, 1, 10), dome: new T3.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), flag: new T3.PlaneGeometry(0.4, 0.26) };
   G.pyr.rotateY(Math.PI / 4);
-  const winMat = new T3.MeshBasicMaterial({ color: 0x3a3f4a }), fireMat = new T3.MeshBasicMaterial({ color: 0xff8a2a }), scafMat = new T3.LineBasicMaterial({ color: 0xf4e3c1 });
+  const winMat = new T3.MeshBasicMaterial({ vertexColors: true }), fireMat = new T3.MeshBasicMaterial({ color: 0xff8a2a }), scafMat = new T3.LineBasicMaterial({ color: 0xf4e3c1 });
   const bGroup = new T3.Group(); scene.add(bGroup);
   const townMat = new T3.MeshLambertMaterial({ vertexColors: true });
-  let bSig = '', spinners = [], flames = [];
+  let bSig = '', spinners = [], flames = [], winGeo = null, winRanges = [], chimneys = {}, pits = [];
   function part(g, geo, m, x, y, z, sx, sy, sz, ry) { const o = new T3.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); if (ry) o.rotation.y = ry; o.castShadow = shadows; o.receiveShadow = true; g.add(o); return o; }
   function levelOf(n) { return n && n.tech ? Object.keys(n.tech).length : 1; }
-  function makeBuilding(b) {
+  function makeBuilding(b) { const g = makeBuilding0(b); g.traverse(o => { o.userData.bid = b.id; }); return g; }
+  const CHIM = { home: [0.2, 0.9], hall: [0.45, 1.25], forge: [0.25, 1.1], school: [0.3, 1.0], library: [0.4, 1.1], mill: [0.2, 1.2], granary: [0, 1.1], market: [0, 0.8], monument: [0, 1.7], shrine: [0, 0.9] };
+  function makeBuilding0(b) {
     const g = new T3.Group(), n = ownerNat(b), lvl = levelOf(n), nc = n ? n.col[0] : '#cccccc';
     g.position.set(wx(b.x), hAt(b.x, b.y), wz(b.y)); g.rotation.y = (hash(b.x, b.y, 3) < 0.5 ? 0 : Math.PI / 2);
+    if (b.done) { const ch = CHIM[b.type] || [0, 0.9]; const r = g.rotation.y; chimneys[b.id] = [g.position.x + Math.cos(r) * ch[0], g.position.y + ch[1], g.position.z - Math.sin(r) * ch[0]]; }
     if (!b.done) { const p = Math.min(1, ((b.have.w + b.have.s) / Math.max(1, b.need.w + b.need.s)) * 0.5 + (b.work / b.workNeed) * 0.5);
       const fr = new T3.LineSegments(new T3.EdgesGeometry(new T3.BoxGeometry(0.8, 0.7, 0.8)), scafMat); fr.position.y = 0.35; g.add(fr);
       part(g, G.box, mat(0xc9a77a), 0, 0.35 * p, 0, 0.7, 0.7 * p + 0.02, 0.7); return g; }
@@ -147,6 +150,8 @@ function create(canvas, BN) {
         for (let k = 0; k < 4; k++) { const bl = part(hub, G.box, mat(0xf0e6d2), 0, 0, 0, 0.1, 0.9, 0.03); bl.rotation.z = k * Math.PI / 2; bl.position.set(Math.sin(k * Math.PI / 2) * 0.45, Math.cos(k * Math.PI / 2) * 0.45, 0); }
         spinners.push(hub); break; }
       case 'forge': { part(g, G.box, mat(0x5b5550), 0, 0.3, 0, 0.8, 0.6, 0.6); part(g, G.box, mat(0x3a3633), 0.25, 0.75, -0.1, 0.18, 0.6, 0.18); const fl = part(g, G.box, fireMat, 0, 0.22, 0.305, 0.3, 0.2, 0.02); flames.push(fl); break; }
+      case 'shrine': { part(g, G.box, mat(0xb9b2a3), 0, 0.06, 0, 0.9, 0.12, 0.9); for (const [x, z] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) part(g, G.cyl, mat(0xefe9dc), x, 0.4, z, 0.07, 0.6, 0.07);
+        part(g, G.pyr, mat(0x6d8f7a), 0, 0.85, 0, 0.95, 0.32, 0.95); const fl = part(g, G.cone, fireMat, 0, 0.22, 0, 0.1, 0.16, 0.1); flames.push(fl); break; }
       default: part(g, G.box, mat(wall), 0, 0.3, 0, 0.7, 0.6, 0.7);
     }
     return g;
@@ -157,22 +162,26 @@ function create(canvas, BN) {
     const parts = { lam: [], win: [] }, kill = [];
     for (const g of groups) g.traverse(o => { if (!o.isMesh || o.parent.parent && spinners.includes(o.parent)) return; if (spinners.includes(o.parent)) return;
       if (o.material === winMat) { parts.win.push(o); kill.push(o); } else if (o.material.isMeshLambertMaterial && !flames.includes(o) && o.material.side !== T3.DoubleSide) { parts.lam.push(o); kill.push(o); } });
-    const build = (list, colored) => { let n = 0; const gs = list.map(o => { const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(o.matrixWorld); n += g.attributes.position.count; return [g, o]; });
+    const build = (list, colored, ranges) => { let n = 0; const gs = list.map(o => { const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(o.matrixWorld); n += g.attributes.position.count; return [g, o]; });
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = colored ? new Float32Array(n * 3) : null; let k = 0;
-      for (const [g, o] of gs) { pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); if (col) { const c = o.material.color; for (let i = 0; i < g.attributes.position.count; i++) { col[(k + i) * 3] = c.r; col[(k + i) * 3 + 1] = c.g; col[(k + i) * 3 + 2] = c.b; } } k += g.attributes.position.count; g.dispose(); }
+      for (const [g, o] of gs) { if (ranges) ranges.push({ bid: o.userData.bid, s: k, n: g.attributes.position.count }); pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); if (col) { const c = o.material === winMat ? WIN.off : o.material.color; for (let i = 0; i < g.attributes.position.count; i++) { col[(k + i) * 3] = c.r; col[(k + i) * 3 + 1] = c.g; col[(k + i) * 3 + 2] = c.b; } } k += g.attributes.position.count; g.dispose(); }
       const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T3.BufferAttribute(nor, 3)); if (col) geo.setAttribute('color', new T3.BufferAttribute(col, 3)); return geo; };
     for (const o of kill) o.parent.remove(o);
     if (parts.lam.length) { const m = new T3.Mesh(build(parts.lam, true), townMat); m.castShadow = shadows; m.receiveShadow = true; bGroup.add(m); }
-    if (parts.win.length) bGroup.add(new T3.Mesh(build(parts.win, false), winMat));
+    winRanges = []; winGeo = null; if (parts.win.length) { winGeo = build(parts.win, true, winRanges); bGroup.add(new T3.Mesh(winGeo, winMat)); }
   }
   function syncBuildings() {
     const list = Object.values(S.bld).filter(b => !b.gone);
     const sig = list.map(b => `${b.id}${b.type[0]}${b.done ? 1 : 0}${b.done ? levelOf(ownerNat(b)) : Math.round((b.work / b.workNeed) * 5)}`).join(',') + '|' + Object.values(S.nats).map(n => n.alive && n.fest && S.t < n.fest.until ? n.id : '').join('');
     if (sig === bSig) return; bSig = sig;
     for (const c of bGroup.children.slice()) { bGroup.remove(c); c.traverse(o => { if (o.geometry && o.geometry.attributes.color && o.material === townMat) o.geometry.dispose(); if (o.isMesh && o.material === winMat && !o.geometry.index && o.geometry !== G.box) o.geometry.dispose(); }); }
-    spinners = []; flames = [];
+    spinners = []; flames = []; chimneys = {}; pits = [];
     const tmp = []; for (const b of list) { const g = makeBuilding(b); bGroup.add(g); tmp.push(g); }
-    mergeStatic(tmp);
+    mergeStatic(tmp); winSig = '';
+    for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; // the town fire: lit in the evenings
+      const g = new T3.Group(); g.position.set(wx(n.cap.x), hAt(n.cap.x, n.cap.y), wz(n.cap.y)); bGroup.add(g);
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; part(g, G.box, mat(0x7d8089), Math.cos(a) * 0.26, 0.04, Math.sin(a) * 0.26, 0.11, 0.08, 0.11, a); }
+      part(g, G.box, mat(0x6b4a2b), 0, 0.05, 0, 0.36, 0.06, 0.08, 0.6); const fl = part(g, G.cone, fireMat, 0, 0.2, 0, 0.22, 0.34, 0.22); fl.castShadow = false; flames.push(fl); pits.push({ fl, n: n.id, p: [g.position.x, g.position.y + 0.45, g.position.z] }); }
     for (const id in S.nats) { const n = S.nats[id]; if (!(n.alive && n.fest && S.t < n.fest.until)) continue; // festival: bonfire and bunting poles
       const g = new T3.Group(); g.position.set(wx(n.cap.x) + 1.2, hAt(n.cap.x + 1, n.cap.y), wz(n.cap.y) + 0.8); bGroup.add(g);
       flames.push(part(g, G.cone, fireMat, 0, 0.3, 0, 0.4, 0.6, 0.4)); part(g, G.box, mat(0x6b4a2b), 0, 0.05, 0, 0.6, 0.08, 0.12);
@@ -180,22 +189,113 @@ function create(canvas, BN) {
       for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; part(g, G.cyl, mat(0xdddddd), Math.cos(a) * 1.2, 0.4, Math.sin(a) * 1.2, 0.03, 0.8, 0.03); part(g, G.box, mat(cols[k]), Math.cos(a) * 1.2, 0.75, Math.sin(a) * 1.2, 0.18, 0.12, 0.02, a); } }
   }
 
+  /* ---------- lights in windows, chimney smoke ---------- */
+  const WIN = { off: new T3.Color('#2a2f3a'), day: new T3.Color('#5c5546'), lit: new T3.Color('#ffd27a'), dim: new T3.Color('#6a5428') };
+  let winSig = '';
+  const occ = {}, occAwake = {}, occSmith = {};
+  function occupancy() { for (const k in occ) delete occ[k]; for (const k in occAwake) delete occAwake[k]; for (const k in occSmith) delete occSmith[k];
+    for (const c of BN.alive()) if (c.in) { occ[c.in] = (occ[c.in] || 0) + 1; if (!(c.act && c.act.k === 'sleep')) occAwake[c.in] = (occAwake[c.in] || 0) + 1; if (c.act && c.act.job === 'smith') occSmith[c.in] = 1; } }
+  function updateWindows(hour) {
+    if (!winGeo) return; const col = winGeo.attributes.color, night = nightK > 0.3; let sig = night ? 'n' : 'd';
+    const pick = bid => !occ[bid] ? WIN.off : !night ? WIN.day : (occAwake[bid] || hour < 21.5 && hour > 12) ? WIN.lit : WIN.dim;
+    for (const r of winRanges) sig += pick(r.bid) === WIN.lit ? 1 : pick(r.bid) === WIN.dim ? 2 : pick(r.bid) === WIN.day ? 3 : 0;
+    if (sig === winSig) return; winSig = sig;
+    for (const r of winRanges) { const c = pick(r.bid); for (let i = r.s; i < r.s + r.n; i++) col.setXYZ(i, c.r, c.g, c.b); }
+    col.needsUpdate = true;
+  }
+  const MAXS = 420, smoke = new T3.InstancedMesh(new T3.IcosahedronGeometry(1, 0), new T3.MeshLambertMaterial({ color: 0xdedede, transparent: true, opacity: 0.5, depthWrite: false }), MAXS);
+  smoke.frustumCulled = false; scene.add(smoke);
+  let smokeSrc = [];
+  function smokeSources(hour) {
+    smokeSrc = [];
+    for (const id in chimneys) { const b = S.bld[id]; if (!b || b.gone) continue; const cook = (hour >= 5.5 && hour < 8.5) || (hour >= 17 && hour < 21);
+      if ((b.type === 'home' && occ[id] && (occAwake[id] || cook)) || (b.type === 'forge' && occSmith[id]) || (b.type !== 'home' && b.type !== 'forge' && occAwake[id] && nightK > 0.5)) smokeSrc.push([chimneys[id], b.type === 'forge' ? 1.4 : 1, +id]); }
+    for (const p of pits) if (p.fl.visible) smokeSrc.push([p.p, 0.8, p.n * 7919]);
+  }
+  function placeSmoke(now) {
+    let k = 0;
+    for (const [p, big, id] of smokeSrc) for (let j = 0; j < 3 && k < MAXS; j++) { const ph = (now / 2600 + j / 3 + hash(id, j, 5)) % 1, s = (0.05 + ph * 0.13) * big;
+      V.set(p[0] + ph * 0.35 + Math.sin(now / 700 + id + j) * 0.04, p[1] + ph * 1.1, p[2] + ph * 0.12); Sc.set(s, s, s); M4.compose(V, Q.identity(), Sc); smoke.setMatrixAt(k++, M4); }
+    smoke.count = k; smoke.instanceMatrix.needsUpdate = true;
+  }
+  /* ---------- caravans and envoys ---------- */
+  const MAXK = 48;
+  const cartBody = new T3.InstancedMesh(new T3.BoxGeometry(0.5, 0.16, 0.3), mat(0x8b5a33), MAXK), cartTop = new T3.InstancedMesh(new T3.BoxGeometry(0.44, 0.2, 0.32), mat(0xffffff), MAXK);
+  const wheels = new T3.InstancedMesh(new T3.CylinderGeometry(0.11, 0.11, 0.05, 10), mat(0x3a2a1c), MAXK * 2), ox = new T3.InstancedMesh(new T3.BoxGeometry(0.3, 0.2, 0.18), mat(0x9a7b5a), MAXK);
+  const pole = new T3.InstancedMesh(new T3.BoxGeometry(0.03, 0.7, 0.03), mat(0xdddddd), MAXK), pennant = new T3.InstancedMesh(new T3.BoxGeometry(0.02, 0.16, 0.26), mat(0xffffff), MAXK);
+  for (const m of [cartBody, cartTop, wheels, ox, pole, pennant]) { m.frustumCulled = false; m.castShadow = shadows; scene.add(m); }
+  const cartYaw = {};
+  function placeCarts(info) {
+    let k = 0, kw = 0, kp = 0;
+    for (const c of S.carts || []) { if (k >= MAXK) break;
+      const [px, py] = info.cartPos ? info.cartPos(c) : [c.x, c.y], pv = info.cartPrev ? info.cartPrev(c) : null;
+      if (pv && (pv[0] !== c.x || pv[1] !== c.y)) cartYaw[c.id] = Math.atan2(c.x - pv[0], c.y - pv[1]);
+      const yaw = (cartYaw[c.id] || 0) + Math.PI / 2, gx = wx(px), gz = wz(py), gy = Math.max(-0.1, hAt(px, py)), n = S.nats[c.from];
+      Q.setFromEuler(E.set(0, yaw, 0)); Sc.set(1, 1, 1);
+      const fx = Math.sin(yaw - Math.PI / 2), fz = Math.cos(yaw - Math.PI / 2);
+      V.set(gx, gy + 0.2, gz); M4.compose(V, Q, Sc); cartBody.setMatrixAt(k, M4);
+      V.set(gx + fx * 0.42, gy + 0.14, gz + fz * 0.42); M4.compose(V, Q, Sc); ox.setMatrixAt(k, M4);
+      const env = c.kind === 'envoy', g = Object.keys(c.goods || {})[0];
+      V.set(gx, gy + 0.36, gz); Sc.set(1, env ? 0.4 : 1, 1); M4.compose(V, Q, Sc); cartTop.setMatrixAt(k, M4); C.set(env ? '#f4f1e8' : g === 'f' ? '#ffd166' : g === 's' ? '#c9ccd6' : g === 'w' ? '#a0703f' : (n ? n.col[0] : '#ddd')); cartTop.setColorAt(k, C); Sc.set(1, 1, 1);
+      for (const side of [-1, 1]) { const rx = Math.cos(yaw - Math.PI / 2) * 0.17 * side, rz = -Math.sin(yaw - Math.PI / 2) * 0.17 * side; V.set(gx + rx, gy + 0.11, gz + rz); Q.setFromEuler(E.set(Math.PI / 2, yaw + Math.PI / 2, 0)); M4.compose(V, Q, Sc); wheels.setMatrixAt(kw++, M4); }
+      Q.setFromEuler(E.set(0, yaw, 0));
+      if (env || c.back === false) { V.set(gx - fx * 0.2, gy + 0.62, gz - fz * 0.2); M4.compose(V, Q, Sc); pole.setMatrixAt(kp, M4); V.set(gx - fx * 0.2 + Math.cos(yaw) * 0.0, gy + 0.88, gz - fz * 0.2 + 0.13 * 0); M4.compose(V, Q, Sc); pennant.setMatrixAt(kp, M4); C.set(n ? n.col[0] : '#fff'); pennant.setColorAt(kp++, C); }
+      k++; }
+    cartBody.count = cartTop.count = ox.count = k; wheels.count = kw; pole.count = pennant.count = kp;
+    for (const m of [cartBody, cartTop, wheels, ox, pole, pennant]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  /* ---------- diplomacy arcs between capitals ---------- */
+  const ARC_N = 20, MAXA = 30, arcPos = new Float32Array(MAXA * ARC_N * 6), arcCol = new Float32Array(MAXA * ARC_N * 6), arcGeo = new T3.BufferGeometry();
+  arcGeo.setAttribute('position', new T3.BufferAttribute(arcPos, 3)); arcGeo.setAttribute('color', new T3.BufferAttribute(arcCol, 3)); arcGeo.setDrawRange(0, 0);
+  const arcs = new T3.LineSegments(arcGeo, new T3.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, fog: false })); arcs.frustumCulled = false; scene.add(arcs);
+  const arcDots = new T3.InstancedMesh(new T3.SphereGeometry(0.16, 8, 6), new T3.MeshBasicMaterial({ color: 0xffffff }), MAXA); arcDots.frustumCulled = false; scene.add(arcDots);
+  const ARC_COL = { ally: '#5bd08a', rival: '#ff5d5d', trade: '#ffc914', share: '#5ab0ff', talk: '#f4f1e8', allied: '#3f8f5f', rivals: '#9a3b3b' };
+  let arcList = [];
+  function arcPoint(a, b, h, t) { const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t + 4 * h * t * (1 - t); return [x, y, z]; }
+  function syncArcs() {
+    arcList = []; const ns = Object.values(S.nats).filter(n => n.alive), seen = {};
+    for (const a of ns) { for (const d of a.dip || []) { const b = S.nats[d.to]; if (!b || !b.alive || S.t - d.t > 2 * BN.DAY) continue; const key = a.id + '>' + b.id + d.k; if (seen[key]) continue; seen[key] = 1; arcList.push({ a, b, k: d.k, live: true }); }
+      for (const bid in a.ties || {}) { const b = S.nats[bid], tie = a.ties[bid]; if (!b || !b.alive || +bid < a.id || (tie !== 'allied' && tie !== 'rivals')) continue; arcList.push({ a, b, k: tie, live: false }); } }
+    arcList = arcList.slice(0, MAXA); let p = 0;
+    for (const r of arcList) { const A = [wx(r.a.cap.x), hAt(r.a.cap.x, r.a.cap.y) + 1.6, wz(r.a.cap.y)], B = [wx(r.b.cap.x), hAt(r.b.cap.x, r.b.cap.y) + 1.6, wz(r.b.cap.y)], L = Math.hypot(A[0] - B[0], A[2] - B[2]), h = 1.5 + L * 0.12 + (r.live ? 0.8 : 0);
+      r.A = A; r.B = B; r.h = h; C.set(ARC_COL[r.k] || '#ffffff'); if (!r.live) C.multiplyScalar(0.75);
+      for (let i = 0; i < ARC_N; i++) { if (!r.live && i % 2) continue; const u = arcPoint(A, B, h, i / ARC_N), v = arcPoint(A, B, h, (i + 1) / ARC_N); arcPos.set(u, p * 3); arcPos.set(v, p * 3 + 3); for (let j = 0; j < 2; j++) { arcCol[(p + j) * 3] = C.r; arcCol[(p + j) * 3 + 1] = C.g; arcCol[(p + j) * 3 + 2] = C.b; } p += 2; } }
+    arcGeo.setDrawRange(0, p); arcGeo.attributes.position.needsUpdate = true; arcGeo.attributes.color.needsUpdate = true;
+  }
+  function placeArcDots(now) { let k = 0; for (const r of arcList) { if (!r.live) continue; const t = (now / 3200 + r.a.id * 0.37) % 1, q = arcPoint(r.A, r.B, r.h, t); V.set(q[0], q[1], q[2]); Sc.set(1, 1, 1); M4.compose(V, Q.identity(), Sc); arcDots.setMatrixAt(k, M4); C.set(ARC_COL[r.k] || '#fff'); arcDots.setColorAt(k++, C); }
+    arcDots.count = k; arcDots.instanceMatrix.needsUpdate = true; if (arcDots.instanceColor) arcDots.instanceColor.needsUpdate = true; }
+
   /* ---------- citizens ---------- */
-  const MAXC = 90;
-  const body = new T3.InstancedMesh(new T3.CylinderGeometry(0.11, 0.15, 0.34, 8), mat(0xffffff), MAXC), head = new T3.InstancedMesh(new T3.BoxGeometry(0.26, 0.21, 0.23), mat(0xffffff), MAXC);
-  const visor = new T3.InstancedMesh(new T3.BoxGeometry(0.19, 0.06, 0.02), new T3.MeshBasicMaterial({ color: 0x11151c }), MAXC), tip = new T3.InstancedMesh(new T3.SphereGeometry(0.035, 6, 4), new T3.MeshBasicMaterial({ color: 0xffffff }), MAXC);
-  const crown = new T3.InstancedMesh(new T3.ConeGeometry(0.11, 0.12, 5), new T3.MeshLambertMaterial({ color: 0xffc914, emissive: 0x553300 }), 8), pack = new T3.InstancedMesh(new T3.BoxGeometry(0.14, 0.14, 0.1), mat(0xffffff), MAXC);
-  for (const m of [body, head, crown, pack]) { m.castShadow = shadows; scene.add(m); } scene.add(visor, tip);
-  for (const m of [body, head, visor, tip, crown, pack]) m.frustumCulled = false;
+  // instanced bodies; the capacity grows with the population (no fixed cap)
+  const CG = { body: new T3.CylinderGeometry(0.11, 0.15, 0.34, 8), head: new T3.BoxGeometry(0.26, 0.21, 0.23), visor: new T3.BoxGeometry(0.19, 0.06, 0.02), tip: new T3.SphereGeometry(0.035, 6, 4), crown: new T3.ConeGeometry(0.11, 0.12, 5), pack: new T3.BoxGeometry(0.14, 0.14, 0.1) };
+  const visorMat = new T3.MeshBasicMaterial({ color: 0x11151c }), tipMat = new T3.MeshBasicMaterial({ color: 0xffffff }), crownMat = new T3.MeshLambertMaterial({ color: 0xffc914, emissive: 0x553300 });
+  let MAXC = 0, body, head, visor, tip, crown, pack;
+  function ensureCap(n) {
+    if (n <= MAXC) return; const cap = Math.max(128, 1 << Math.ceil(Math.log2(n + 1)));
+    for (const m of [body, head, visor, tip, crown, pack]) if (m) { scene.remove(m); m.dispose(); }
+    body = new T3.InstancedMesh(CG.body, mat(0xffffff), cap); head = new T3.InstancedMesh(CG.head, mat(0xffffff), cap); visor = new T3.InstancedMesh(CG.visor, visorMat, cap);
+    tip = new T3.InstancedMesh(CG.tip, tipMat, cap); crown = new T3.InstancedMesh(CG.crown, crownMat, 16); pack = new T3.InstancedMesh(CG.pack, mat(0xffffff), cap);
+    for (const m of [body, head, crown, pack]) m.castShadow = shadows; for (const m of [body, head, visor, tip, crown, pack]) { m.frustumCulled = false; scene.add(m); }
+    MAXC = cap;
+  }
+  ensureCap(90);
   const ring = new T3.Mesh(new T3.RingGeometry(0.3, 0.38, 24), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; scene.add(ring);
   const yawOf = {}, spots = {};
   function placeCitizens(info, now) {
-    let k = 0, kc = 0, kp = 0; const al = S.cits.filter(c => c.alive);
+    let k = 0, kc = 0, kp = 0; const al = BN.alive(); ensureCap(al.length);
+    for (const k0 in spots) delete spots[k0];
     for (const c of al) { if (k >= MAXC) break;
-      const [px, py] = info.pos(c), moving = info.moving(c);
+      if (c.in) continue; // inside a building: hidden, the windows show they are home
+      const [px, py] = info.pos(c), moving = info.moving(c), a = c.act;
       const prev = info.prevOf(c); if (prev && (prev[0] !== c.x || prev[1] !== c.y)) yawOf[c.id] = Math.atan2(c.x - prev[0], c.y - prev[1]);
-      const yaw = yawOf[c.id] || 0, age = BN.ageOf(c), s = (age < 16 ? 0.62 + age / 16 * 0.2 : 1) * 1.35, gx = wx(px), gz = wz(py), gy = Math.max(-0.1, hAt(px, py)) + (moving ? Math.abs(Math.sin(now / 110 + c.id)) * 0.06 : 0);
-      Q.setFromEuler(E.set(0, yaw, 0)); Sc.set(s, s, s);
+      const talking = c.wait > S.t && c.face, o = talking ? BN.byId(c.face) : null;
+      if (o && (o.x !== c.x || o.y !== c.y)) yawOf[c.id] = Math.atan2(o.x - c.x, o.y - c.y);
+      const lying = a && a.k === 'sleep' && !c.path.length && !moving, sitting = !moving && a && ((a.k === 'hobby' && /fire|story|fish|music|read|games/.test(a.h)) || (a.k === 'eat'));
+      const working = !moving && a && a.k === 'work' && !c.path.length;
+      const yaw = yawOf[c.id] || 0, age = BN.ageOf(c), s = (age < 16 ? 0.62 + age / 16 * 0.2 : 1) * 1.35, gx = wx(px), gz = wz(py);
+      const gy = Math.max(-0.1, hAt(px, py)) + (moving ? Math.abs(Math.sin(now / 110 + c.id)) * 0.06 : 0) + (a && a.k === 'fest' && !moving ? Math.abs(Math.sin(now / 160 + c.id)) * 0.08 : 0) - (sitting ? 0.06 * s : 0) - (lying ? 0.14 * s : 0);
+      const tilt = lying ? Math.PI / 2 : working ? Math.sin(now / 180 + c.id) * 0.25 : 0;
+      Q.setFromEuler(E.set(tilt, yaw, 0)); Sc.set(s, sitting ? s * 0.82 : s, s);
       V.set(gx, gy + 0.17 * s, gz); M4.compose(V, Q, Sc); body.setMatrixAt(k, M4);
       const n = c.nat ? S.nats[c.nat] : null; C.set(n && n.alive ? n.col[0] : '#9aa3ad'); body.setColorAt(k, C);
       V.set(gx, gy + 0.45 * s, gz); M4.compose(V, Q, Sc); head.setMatrixAt(k, M4); C.set(c.col); head.setColorAt(k, C);
@@ -206,7 +306,7 @@ function create(canvas, BN) {
       spots[c.id] = [gx, gy + 0.75 * s, gz];
       if (c.id === info.sel) { ring.visible = true; ring.position.set(gx, gy + 0.03, gz); const p = 1 + Math.sin(now / 240) * 0.08; ring.scale.set(p, p, p); }
       k++; }
-    if (!al.some(c => c.id === info.sel)) ring.visible = false;
+    if (!spots[info.sel]) ring.visible = false;
     body.count = head.count = visor.count = tip.count = k; crown.count = kc; pack.count = kp;
     for (const m of [body, head, visor, tip, crown, pack]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
@@ -220,7 +320,7 @@ function create(canvas, BN) {
   const SKY = { day: new T3.Color('#9fd0ff'), dusk: new T3.Color('#f0a868'), night: new T3.Color('#0c1630') };
   let dayFrac = 0.35, nightK = 0;
   function lighting(now, fixed) {
-    const t = fixed !== undefined ? fixed : ((Date.now() / DAY_MS) + 0.25) % 1; dayFrac = t; // 0 = midnight, .25 sunrise, .5 noon, .75 sunset
+    const t = fixed !== undefined && fixed !== null ? fixed : ((Date.now() / DAY_MS) + 0.25) % 1; dayFrac = t; // 0 = midnight, .25 sunrise, .5 noon, .75 sunset (the app passes the sim clock)
     const el = Math.sin((t - 0.25) * Math.PI * 2), day = Math.max(0, Math.min(1, el * 2.2 + 0.25)); nightK = 1 - day;
     const az = t * Math.PI * 2;
     sun.position.set(Math.cos(az) * 40, Math.max(6, el * 50 + 8), Math.sin(az) * 25 + 15); sun.target.position.set(0, 0, 0);
@@ -229,7 +329,7 @@ function create(canvas, BN) {
     const dusk = Math.max(0, 1 - Math.abs(el) * 3.2) * 0.8;
     C.copy(SKY.night).lerp(SKY.day, day); C.lerp(SKY.dusk, dusk * (day > 0.05 ? 1 : 0.3)); scene.background = C.clone(); fog.color.copy(C);
     stars.material.opacity = Math.max(0, nightK - 0.3) * 1.2;
-    winMat.color.set(nightK > 0.45 ? 0xffd27a : 0x3a3f4a); water.material.color.set(nightK > 0.6 ? 0x24477a : 0x3b7dd8);
+    water.material.color.set(nightK > 0.6 ? 0x24477a : 0x3b7dd8);
     const fl = 0.85 + Math.sin(now / 70) * 0.15; fireMat.color.setRGB(1, 0.45 * fl + 0.1, 0.1);
   }
 
@@ -263,20 +363,22 @@ function create(canvas, BN) {
   function wheel(e, rect) { cam.dist *= e.deltaY < 0 ? 1 / 1.12 : 1.12; }
 
   /* ---------- frame ---------- */
-  let terrainT = -999, season = -1, ownSig = '', frames = 0, slowSince = 0, tAcc = 0, tN = 0, lastNow = 0;
+  let tvSeen = 0, terrainT = -999, season = -1, ownSig = '', frames = 0, slowSince = 0, tAcc = 0, tN = 0, lastNow = 0;
   function sync(force) {
     if (S.seed !== seed || force) { seed = S.seed; buildHeights(); terrainT = -999; bSig = ''; }
     const sz = BN.seasonOf(S.t), own = Object.values(S.nats).filter(n => n.alive).map(n => n.id + ':' + BN.members(n).length + ':' + BN.hasTech(n, 'roads')).join(',');
-    if (S.t - terrainT >= 30 || sz !== season || own !== ownSig || force) { terrainT = S.t; season = sz; ownSig = own; paintTerrain(territory(), roadTiles()); placeFlora(); }
-    syncBuildings();
+    if (S.t - terrainT >= 144 || sz !== season || own !== ownSig || (S.tv || 0) !== tvSeen || force) { terrainT = S.t; season = sz; ownSig = own; tvSeen = S.tv || 0; paintTerrain(territory(), roadTiles()); placeFlora(); }
+    syncBuildings(); occupancy(); const hour = (S.t % BN.DAY) / BN.TPH;
+    for (const p of pits) { const n = S.nats[p.n]; p.fl.visible = hour >= 17 || hour < 0.5 || !!(n && n.fest && S.t < n.fest.until); }
+    updateWindows(hour); smokeSources(hour); syncArcs();
   }
   function render(state, now, info) {
     if (state !== S) { S = state; sync(true); } else if (frames % 10 === 0) sync(false);
     frames++;
-    lighting(now, info.fixedTime);
+    lighting(now, info.fixedTime !== undefined && info.fixedTime !== null ? info.fixedTime : info.dayFrac);
     if (info.follow) { const c = BN.byId(info.sel); if (c && c.alive) { const [px, py] = info.pos(c); focusTile(px, py, 0.08); } }
     applyCam();
-    placeCitizens(info, now);
+    placeCitizens(info, now); placeCarts(info); placeSmoke(now); placeArcDots(now);
     for (const s of spinners) s.rotation.z += 0.02; for (const f of flames) f.scale.y = 0.85 + Math.sin(now / 60 + f.id) * 0.2;
     water.position.y = -0.14 + Math.sin(now / 900) * 0.015;
     renderer.render(scene, camera);

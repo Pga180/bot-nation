@@ -13,7 +13,7 @@ const { chromium } = require('/workspace/campus-app/test/node_modules/playwright
       return { trace: out.join(' '), sum: BN.summary(A.S) };
     }, opts.years);
     // let it run live for a bit at 5x so bubbles and movement are visible
-    await p.click('#speedBox button[data-sp="5"]');
+    await p.click('#speedBox button[data-sp="100"]');
     await p.waitForTimeout(2500);
     if (opts.select) { await p.evaluate(() => { const S = self.BNApp.S; const n = Object.values(S.nats).find(n => n.alive); if (n) self.BNApp.select(n.leader); }); }
     if (opts.tab) await p.click(`#tabs button[data-tab="${opts.tab}"]`);

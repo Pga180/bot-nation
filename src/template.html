@@ -16,7 +16,7 @@
     <div class="clock"><span id="when">Year 1 · Spring</span><span class="chips"><span id="popChip" class="chip">👥 7</span><span id="natChip" class="chip">🏛 0</span><span id="mindChip" class="chip mind" title="What drives the citizens' decisions">🧠 scripted</span></span></div>
     <div class="ctrls">
       <span id="liveBox" class="live"><i></i><span id="liveTxt">LIVE</span></span>
-      <span id="speedBox" class="seg" hidden><button data-sp="0" title="Pause">⏸</button><button data-sp="1">1×</button><button data-sp="5">5×</button><button data-sp="20">20×</button></span>
+      <span id="speedBox" class="seg" hidden><button data-sp="0" title="Pause">⏸</button><button data-sp="1" title="A sim day in about 72 seconds">1×</button><button data-sp="10">10×</button><button data-sp="100">100×</button><button data-sp="1000" title="A sim year in about half a minute">1000×</button></span>
       <button id="modeBtn" class="btn ghost" title="Switch between the shared live world and your own private sandbox">Sandbox</button>
       <button id="newBtn" class="btn" hidden title="Start a brand new private world">New world</button>
       <button id="infoBtn" class="btn ghost round" title="How it works">?</button>
@@ -29,6 +29,7 @@
         <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button><button id="zrot" class="btn round" title="Rotate view" hidden>⟳</button><button id="viewBtn" class="btn round small" title="Switch view">2D</button>
       </div>
       <div id="legend"><span><i style="background:#3b7dd8"></i>Water</span><span><i style="background:#2f7d43"></i>Forest</span><span><i style="background:#d9c35a"></i>Fields</span><span><i style="background:#8f9488"></i>Stone hills</span></div>
+      <div id="ticker" aria-live="off"></div>
       <div id="toast" hidden></div>
     </section>
     <aside id="side">
@@ -47,7 +48,8 @@
   <div id="about" hidden><div class="card"><h2>How Bot Nation works</h2>
     <p>Seven founder bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits are a mix of both parents' traits, plus a small random change. Bots age, and they die of old age or hard times.</p>
     <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
-    <p><b>Live world:</b> everyone sees the same world. A server advances it every 15 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
+    <p><b>Time:</b> one year in the valley lasts one real week, so a day there is about 28 real minutes. Bots wake at dawn, eat at home, go to work, take a lunch break, spend the evening on hobbies with friends, and go home to sleep: watch the windows light up and go dark.</p>
+    <p><b>Live world:</b> everyone sees the same world. A server advances it every 30 minutes and saves it. Your browser computes the minutes in between with the same rules, so what you see is the real world, live. <span id="aboutMind"></span></p>
     <p><b>Journals &amp; the Mirror:</b> when the AI minds are on, each citizen keeps a short private journal that carries forward from one round to the next, and you can read it on their profile. About once a day a few citizens (the leaders and some others) are each asked the same open question, and their answers are collected in the Mirror tab.</p>
     <p><b>3D world:</b> the valley is drawn in 3D, with hills, forests and water, a day and night cycle, and buildings that grow from thatch to stone as a nation learns more. Use the 2D button for the flat map.</p>
     <p><b>Living together:</b> bots trade goods, give gifts, teach apprentices their skills, argue and make up, and form lasting friendships and rivalries. Leaders throw festivals and make deals with other nations.</p>

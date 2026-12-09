@@ -121,3 +121,7 @@ h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px
 .tlegend{display:flex;gap:10px;font-size:11px;color:var(--mut);margin:6px 0}.tlegend .k::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:#1c2330;border:1.5px solid #344055}
 .tlegend .known::before{background:#183026;border-color:#5bd08a}.tlegend .res::before{border-color:#29b6f6}.tlegend .avail::before{border-style:dashed}.tlegend .locked::before{opacity:.45}
 .tcard{display:flex;gap:10px;padding:7px 0;border-top:1px solid #2a3343;font-size:13px}.tcard .ic{font-size:18px;flex:none;width:24px;text-align:center}
+#ticker{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#11151cd9;border:1px solid var(--line);padding:5px 12px;border-radius:999px;font-size:12px;color:#e8edf5;pointer-events:none}
+#ticker:empty{display:none}
+#mapWrap.v3 #legend{display:none}
+@media (max-width:520px){#ticker{font-size:11px;bottom:8px;padding:4px 10px}}

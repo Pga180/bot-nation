@@ -20,7 +20,7 @@ const path = require('path');
 const BN = require('./src/sim.js');
 
 const TICK_MS = BN.TICK_MS;
-const MAX_TICKS_PER_RUN = BN.YEAR * 10; // up to 2 hours of missed real time is simulated; beyond that the gap is skipped
+const MAX_TICKS_PER_RUN = BN.YEAR; // up to one real week of missed time is simulated; beyond that the gap is skipped
 const args = process.argv.slice(2);
 const flag = f => args.includes(f);
 const opt = (f, d) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : d; };
@@ -64,8 +64,9 @@ async function saveRemote(state, head, msg) {
 /* ---------- model ---------- */
 const SYSTEM = `You voice the citizens of a small, peaceful valley settlement. Each citizen has traits (c=cooperation, a=ambition, u=curiosity, g=aggression, k=generosity, 0-1), needs (f=food, e=energy, s=company, 0-100; low means urgent), skills (f=farming, w=woodcraft, s=masonry, b=building, 0-1), education (edu 0-1), a mentor, lasting friends and rivals, and goods they carry.
 For EACH citizen in "decide_for" choose their plan for the next while. Stay in character with their traits, needs, skills, relationships (rel id:affinity -1..1), nation, its laws and its technology. Each citizen keeps a private journal: "journal" holds their last entries (oldest first) and "legacy" is sometimes a last line left by a parent who has died. Let those shape what they think and say, and continue their story rather than repeating it.
+Citizens live a daily round on their own (sleep at home, meals, work at a job, evening hobbies); your plan shapes which work, hobby and company they choose for the next few days.
 Goals: food, wood, stone, build, social, explore, rest; teach (pass a skill to "target", needs real skill), learn (study under "target" or their mentor), trade (swap carried goods with "target"), gift (give "target" something), reconcile (make up with "target", usually a rival), invent (work on the nation's research; may set "invent" to one of the nation's can_research ids), festival (leaders only, when festival_ready). Nations research technology (fire, pottery, farming, wheel, writing, bronze, mill, roads, medicine, library) and each discovery changes daily life.
-Return ONLY JSON: {"a":[{"id":<id>,"goal":"<one goal above>","target":<citizen id the goal is aimed at, or 0>,"invent":"<tech id from their nation's can_research, or empty>","talk":<citizen id to seek out or 0>,"say":["2-3 short lines this citizen says aloud, max 12 words each, plain words, may use {name} for the listener"],"reply":"one short line they say when someone talks to them","pair":<id of an unpartnered adult they wish to form a household with, or 0>,"vote":<id they back for leader in their nation, or 0>,"laws":{"<law_id>":1 or -1 for laws they support or oppose},"propose":"<law_id the citizen wants passed, only if they lead a nation, else empty>","diplo":{"<other nation id>":"ally|rival|trade|share"} (only for nation leaders, else omit),"think":"under 15 words","journal":"1-2 first-person sentences, max 40 words, a private diary entry about what is on their mind right now"}]}`;
+Return ONLY JSON: {"a":[{"id":<id>,"goal":"<one goal above>","target":<citizen id the goal is aimed at, or 0>,"invent":"<tech id from their nation's can_research, or empty>","talk":<citizen id to seek out or 0>,"hobby":"<evening pastime: fish|story|music|garden|carve|read|games|walk|pray|teach|fire, or empty>","say":["2 short lines this citizen says aloud, max 12 words each, plain words, may use {name} for the listener"],"reply":"one short line they say when someone talks to them","pair":<id of an unpartnered adult they wish to form a household with, or 0>,"vote":<id they back for leader in their nation, or 0>,"laws":{"<law_id>":1 or -1 for laws they support or oppose},"propose":"<law_id the citizen wants passed, only if they lead a nation, else empty>","diplo":{"<other nation id>":"ally|rival|trade|share"} (only for nation leaders, else omit),"think":"under 10 words","journal":"1-2 first-person sentences, max 35 words, a private diary entry about what is on their mind right now"}]}`;
 async function pickModel(key) {
   const want = process.env.XAI_MODEL || 'grok-4.20-0309-non-reasoning';
   try {
@@ -78,24 +79,28 @@ async function pickModel(key) {
   } catch (e) { return want; }
 }
 function chooseBatch(state) {
+  // leaders first, then people in the news, then everyone else in turn (longest without a plan first)
   BN.use(state);
-  const al = state.cits.filter(c => c.alive && BN.ageOf(c) >= 12);
+  const al = BN.alive().filter(c => BN.ageOf(c) >= 12);
   const leaders = new Set(Object.values(state.nats).filter(n => n.alive).map(n => n.leader));
-  const score = c => (leaders.has(c.id) ? 100 : 0) + (!c.ai || c.ai.until < state.t ? 50 : 0) + (c.ai ? -c.ai.until / 1e6 : 10);
-  return al.sort((a, b) => score(b) - score(a) || a.id - b.id).slice(0, AI_BATCH).map(c => c.id);
+  const news = new Set(); for (const e of state.events.slice(-30)) for (const id of e.ids || []) news.add(id);
+  const score = c => (leaders.has(c.id) ? 1e9 : 0) + (news.has(c.id) && (!c.ai || c.ai.until < state.t + 100) ? 1e8 : 0) + (!c.ai ? 5e7 : 0) - (c.ai ? c.ai.until : 0);
+  const pick = al.sort((a, b) => score(b) - score(a) || a.id - b.id);
+  const out = [], seenL = []; for (const c of pick) { if (out.length >= AI_BATCH) break; if (leaders.has(c.id)) { if (seenL.length >= 6) continue; seenL.push(c.id); } out.push(c.id); }
+  return out;
 }
 const idOf = l => +l.split('|')[0];
 async function askModel(state, key) {
   const model = await pickModel(key);
-  const b = BN.brief(state);
   const ids = new Set(chooseBatch(state));
-  const decide = b.citizens.filter(l => ids.has(idOf(l))).map(l => {
-    const id = idOf(l), c = BN.byId(id), o = { person: l, journal: BN.journalOf(state, id, 3, 220).map(e => `Y${e.y}: ${e.text}`) };
+  const b = BN.brief(state, { ids: [...ids] });
+  const decide = b.citizens.map(l => {
+    const id = idOf(l), c = BN.byId(id), o = { person: l, journal: BN.journalOf(state, id, 2, 160).map(e => `Y${e.y}: ${e.text}`) };
     if (c && c.legacy) o.legacy = `${c.legacy.from}: ${c.legacy.text.slice(0, 160)}`;
     return o;
   });
-  const data = { year: b.year, season: b.season, population: b.population, nations: b.nations, laws_available: b.laws_available, techs: b.techs, recent_events: b.recent,
-    decide_for: decide, others: b.citizens.filter(l => !ids.has(idOf(l))).map(l => l.split('|').slice(0, 3).join('|')) };
+  const data = { year: b.year, season: b.season, time: b.time, population: b.population, nations: b.nations, laws_available: Object.entries(b.laws_available).map(([k, v]) => k + ': ' + v).join('; '), recent_events: b.recent.slice(-6),
+    decide_for: decide, others: b.others };
   const body = { model, temperature: 0.8, max_tokens: 4800, response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(data) }] };
   const r = await fetch('https://api.x.ai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

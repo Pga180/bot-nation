@@ -4,7 +4,7 @@
 const BN = self.BN;
 const LIVE_URLS = ['https://raw.githubusercontent.com/Pga180/bot-nation/state/world.json', 'https://api.github.com/repos/Pga180/bot-nation/contents/world.json?ref=state'];
 const SB_KEY = 'botnation.sandbox.v1', PREF_KEY = 'botnation.prefs.v1';
-const SB_TICK = 500;           // sandbox 1x: one tick every half second
+const SB_TICK = 500;           // sandbox 1x: two ticks (20 sim minutes) per real second; 1000x runs a sim year in about 26 seconds
 const POLL_MS = 90000;
 const T = 16;                  // world px per tile
 const $ = s => document.querySelector(s);
@@ -14,7 +14,7 @@ const prefs = Object.assign({ mode: 'live', speed: 1, view: '3d' }, JSON.parse(l
 const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
 let S = null, mode = prefs.mode, speed = prefs.speed, base = null, acc = 0, busy = false;
-let prev = {}, lastTickPerf = performance.now(), tickLen = BN.TICK_MS;
+let prev = {}, prevCart = {}, lastTickPerf = performance.now(), tickLen = BN.TICK_MS;
 let bubbles = [], talkLog = [], sel = 0, follow = false, liveOk = false, lastRev = 0, lastPoll = 0;
 let terrainCv = null, terrainAt = -999, terrainSeason = -1, terrainPop = -1, terrainNat = '';
 const cam = { x: 0, y: 0, z: 1, fit: 1 };
@@ -28,7 +28,7 @@ const hooks = {
     talkLog.push({ t: S.t, id, to, text }); if (talkLog.length > 150) talkLog.shift(); if (chronFilter === 'talk') dirtyPanels = true; },
   ev(e) { if (quiet) return; addChron(e, true); dirtyPanels = true; if ((/birth|nation|election|law|death|marriage|festival/.test(e.type) && Math.random() < 0.5) || e.type === 'tech') toast(icon(e.type) + ' ' + e.text); },
 };
-function step(n) { for (const c of S.cits) if (c.alive) prev[c.id] = [c.x, c.y]; BN.advance(S, n || 1, hooks); lastTickPerf = performance.now(); }
+function step(n) { for (const c of BN.alive()) prev[c.id] = [c.x, c.y]; prevCart = {}; for (const k of S.carts || []) prevCart[k.id] = [k.x, k.y]; BN.advance(S, n || 1, hooks); lastTickPerf = performance.now(); }
 
 /* ---------- time ---------- */
 function liveTarget() { return base.t + Math.floor((Date.now() - base.real) / BN.TICK_MS); }
@@ -42,9 +42,9 @@ function frame(now) {
     while (S.t < want) step(1);
   } else if (speed > 0) {
     tickLen = SB_TICK / speed;
-    acc += Math.min(now - (frame.last || now), 1000) ; 
-    let k = 0; while (acc >= tickLen && k < 30) { step(1); acc -= tickLen; k++; }
-    if (k >= 30) acc = 0;
+    acc += Math.min(now - (frame.last || now), 1000);
+    const t0 = performance.now(); while (acc >= tickLen && performance.now() - t0 < 14) { step(1); acc -= tickLen; }
+    if (acc > tickLen * 4) acc = 0; // the device cannot keep up: run as fast as it can
   }
   frame.last = now;
   draw(now);
@@ -60,7 +60,7 @@ function catchUp(n, title, after) {
   quiet = true;
   const hk = { ev: e => evs.push(e) };
   const chunk = () => {
-    const k = Math.min(n, 120); BN.advance(S, k, hk); n -= k;
+    const k = Math.min(n, 600); BN.advance(S, k, hk); n -= k;
     if (showAt) $('#ovBar').style.width = Math.round(100 * (total - n) / total) + '%';
     if (n > 0) return setTimeout(chunk, 0);
     quiet = false; busy = false; prev = {}; lastTickPerf = performance.now(); acc = 0;
@@ -116,7 +116,7 @@ function startSandbox(fresh) {
   if (fresh || !saved || !saved.state) { loadState(BN.create((Date.now() ^ (Math.random() * 1e9)) >>> 0, Date.now())); talkLog = []; saveSandbox(); toast('A new valley. Seven founders arrive.'); return; }
   loadState(saved.state);
   const away = Math.floor((Date.now() - saved.savedAt) / SB_TICK * Math.max(1, saved.speed || 1));
-  const n = Math.min(away, BN.YEAR * 2);
+  const n = Math.min(away, BN.DAY * 60);
   if (n > 20) catchUp(n, 'Catching up…', saveSandbox);
 }
 function saveSandbox() { if (mode !== 'sandbox' || !S || busy) return; try { localStorage.setItem(SB_KEY, JSON.stringify({ state: S, savedAt: Date.now(), speed })); } catch (e) {} }
@@ -240,7 +240,7 @@ function draw(now) {
   for (const id in S.bld) { const b = S.bld[id]; if (!b.gone) drawBuilding(ctx, b); }
   // nation banners at capitals
   for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; ctx.save(); ctx.font = '600 7px system-ui'; ctx.textAlign = 'center'; const tx = n.cap.x * T + T / 2, ty = n.cap.y * T - 12; const w = ctx.measureText(n.short).width + 8; ctx.fillStyle = '#11151cc0'; ctx.fillRect(tx - w / 2, ty - 7, w, 10); ctx.fillStyle = n.col[0]; ctx.fillRect(tx - w / 2, ty - 7, 2, 10); ctx.fillStyle = '#fff'; ctx.fillText(n.short, tx, ty + 1); ctx.restore(); }
-  const L = leaderSet(), al = S.cits.filter(c => c.alive);
+  const L = leaderSet(), al = BN.alive().filter(c => !c.in);
   const pos = {};
   al.sort((a, b) => a.y - b.y);
   for (const c of al) {
@@ -253,9 +253,52 @@ function draw(now) {
   if (cam.z * T >= 30 || sel) { ctx.font = '600 5.5px system-ui'; ctx.textAlign = 'center'; for (const c of al) { if (!(cam.z * T >= 30 || c.id === sel)) continue; const [sx, sy] = pos[c.id]; ctx.fillStyle = '#000a'; ctx.fillText(c.name, sx + 0.4, sy + 11.4); ctx.fillStyle = '#fff'; ctx.fillText(c.name, sx, sy + 11); } }
   // bubbles (screen space so they stay readable)
   ctx.setTransform(d, 0, 0, d, 0, 0);
+  { const r = cv.getBoundingClientRect(), sc = (x, y) => [r.width / 2 + ((x + 0.5) * T - cam.x) * cam.z, r.height / 2 + ((y + 0.5) * T - cam.y) * cam.z];
+    drawEmotes(now, id => pos[id] ? [r.width / 2 + (pos[id][0] - cam.x) * cam.z, r.height / 2 + (pos[id][1] - cam.y) * cam.z - T * cam.z * 0.62] : null, cam.z * T >= 26, (x, y) => sc(x, y));
+    for (const k of S.carts || []) { const [sx, sy] = sc(k.x, k.y); ctx.font = `${Math.max(12, Math.min(22, T * cam.z * 0.9))}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(k.kind === 'envoy' ? '🏇' : '🛒', sx, sy + 5); } }
   drawBubbles(now, id => pos[id] ? [cv.getBoundingClientRect().width / 2 + (pos[id][0] - cam.x) * cam.z, cv.getBoundingClientRect().height / 2 + (pos[id][1] - cam.y) * cam.z - T * cam.z * 0.62 - 6] : null);
-  updateHeader();
+  updateHeader(); updateTicker(now);
 }
+/* icons over heads: what people are doing and who they are meeting. Interactions always show; activities only when zoomed in. */
+const EMO = { talk: '💬', heart: '❤️', gift: '🎁', coin: '🪙', book: '📖', storm: '⛈️', hug: '🤗', music: '🎵', party: '🎉', play: '⚽', fish: '🎣', story: '📜', garden: '🌱', carve: '🪵', games: '🎲', pray: '🙏', fire: '🔥', walk: '🚶', farm: '🌾', axe: '🪓', pick: '⛏️', hammer: '🔨' };
+const SOCIAL = { talk: 1, heart: 1, gift: 1, coin: 1, storm: 1, hug: 1, party: 1, music: 1 };
+function drawEmotes(now, scr, close, tileScr) {
+  const r = cv.getBoundingClientRect(), shown = []; let n = 0; const max = close ? 90 : 45;
+  ctx.textAlign = 'center';
+  // conversations: a dotted line between the two, who stop and face each other
+  ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
+  for (const c of BN.alive()) { if (!(c.wait > S.t && c.face) || c.in || c.face < c.id) continue; const o = BN.byId(c.face); if (!o || o.in) continue; const a = scr(c.id), b = scr(o.id); if (!a || !b) continue;
+    ctx.strokeStyle = c.partner === o.id ? '#ff7eb6cc' : '#ffffffaa'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const list = BN.alive().filter(c => !c.in && c.emo && S.t - c.emo.t <= 3 && (close || SOCIAL[c.emo.k] || c.id === sel));
+  list.sort((a, b) => (b.id === sel) - (a.id === sel) || (SOCIAL[b.emo.k] ? 1 : 0) - (SOCIAL[a.emo.k] ? 1 : 0) || b.emo.t - a.emo.t);
+  const fs = close ? 20 : 16, up = close ? 24 : 18; ctx.font = `${fs}px system-ui`;
+  for (const c of list) { if (n >= max) break; const p = scr(c.id); if (!p) continue; const x = p[0], y = p[1] - up; if (x < -20 || y < -20 || x > r.width + 20 || y > r.height + 20) continue;
+    if (shown.some(q => Math.abs(q[0] - x) < fs * 0.9 && Math.abs(q[1] - y) < fs * 0.9)) continue; shown.push([x, y]);
+    const k = c.emo.k, bob = Math.sin(now / 300 + c.id) * 1.5;
+    ctx.fillStyle = SOCIAL[k] ? '#11151ccc' : '#11151c99'; ctx.beginPath(); ctx.arc(x, y - fs * 0.38 + bob, fs * 0.78, 0, 7); ctx.fill(); ctx.strokeStyle = SOCIAL[k] ? '#ffffffcc' : '#ffffff55'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(EMO[k] || '•', x, y - fs * 0.38 + bob); ctx.textBaseline = 'alphabetic'; n++; }
+  // sleepers outdoors, and quiet homes at night
+  if (close) { ctx.font = '15px system-ui'; ctx.fillStyle = '#cfe0ff';
+    for (const c of BN.alive()) if (!c.in && c.act && c.act.k === 'sleep' && !c.path.length) { const p = scr(c.id); if (p) ctx.fillText('💤', p[0] + 8, p[1] - 4 + Math.sin(now / 500 + c.id) * 2); }
+    const h = (S.t % BN.DAY) / BN.TPH; if ((h >= 22 || h < 5) && tileScr) { const occ = {}; for (const c of BN.alive()) if (c.in && c.act && c.act.k === 'sleep') occ[c.in] = (occ[c.in] || 0) + 1; let k = 0;
+      for (const id in occ) { const b = S.bld[id]; if (!b || k > 40) continue; const p = tileScr(b.x, b.y, 1.2); if (!p) continue; ctx.fillText('💤', p[0] + 6, p[1] - 6 + Math.sin(now / 600 + +id) * 2); k++; } } }
+}
+let tickerAt = 0;
+function updateTicker(now) {
+  if (now - tickerAt < 1500 || !S) return; tickerAt = now;
+  const al = BN.alive(), cnt = { sleep: 0, work: 0, hobby: 0, school: 0, fest: 0 }; const hob = {};
+  for (const c of al) { const a = c.act; if (!a) continue; if (a.k === 'sleep') cnt.sleep++; else if (a.k === 'work' || a.k === 'fetch' || a.k === 'deliver') cnt.work++; else if (a.k === 'hobby') { cnt.hobby++; hob[a.h] = (hob[a.h] || 0) + 1; } else if (a.k === 'school') cnt.school++; else if (a.k === 'fest') cnt.fest++; }
+  const h = (S.t % BN.DAY) / BN.TPH, part = h < 5 ? 'night' : h < 8 ? 'morning' : h < 12 ? 'work hours' : h < 13 ? 'lunch' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+  const top = Object.entries(hob).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${EMO[HEMO[k]] || ''} ${v} ${HN[k] || k}`).join(' · ');
+  const bits = [`${BN.clock(S.t)} ${part}`];
+  if (cnt.sleep) bits.push(`💤 ${cnt.sleep} asleep`); if (cnt.work) bits.push(`🔨 ${cnt.work} at work`); if (cnt.school) bits.push(`📖 ${cnt.school} at school`); if (top) bits.push(top); if (cnt.fest) bits.push(`🎉 ${cnt.fest} at the festival`);
+  const carts = (S.carts || []).length; if (carts) bits.push(`🛒 ${carts} on the road`);
+  const talk = al.find(c => c.wait > S.t && c.face && !c.in); if (talk) { const o = BN.byId(talk.face); if (o) bits.push(`${talk.partner === o.id ? '❤️' : '💬'} ${talk.name} & ${o.name}`); }
+  $('#ticker').textContent = bits.join(' · ');
+}
+const HEMO = { fish: 'fish', story: 'story', music: 'music', garden: 'garden', carve: 'carve', read: 'book', games: 'games', walk: 'walk', pray: 'pray', fire: 'fire', teach: 'book' };
+const HN = { fish: 'fishing', story: 'telling stories', music: 'making music', garden: 'gardening', carve: 'carving', read: 'reading', games: 'playing games', walk: 'out walking', pray: 'at the shrine', fire: 'by the fire', teach: 'teaching' };
 function drawBubbles(now, scr) {
   const life = mode === 'live' ? 15000 : Math.max(1800, 6000 / Math.sqrt(Math.max(1, speed)));
   bubbles = bubbles.filter(b => now - b.at < life);
@@ -282,17 +325,19 @@ function drawBubbles(now, scr) {
 }
 function draw3d(now) {
   const f = Math.max(0, Math.min(1, (now - lastTickPerf) / Math.max(16, tickLen))), L = leaderSet();
-  r3.render(S, now, { sel, follow, leaders: L, fixedTime, pos: c => posOf(c, f), prevOf: c => prev[c.id], moving: c => !!(prev[c.id] && (prev[c.id][0] !== c.x || prev[c.id][1] !== c.y)) });
+  r3.render(S, now, { sel, follow, leaders: L, fixedTime, dayFrac: ((S.t % BN.DAY) + f) / BN.DAY, pos: c => posOf(c, f), prevOf: c => prev[c.id], moving: c => !!(prev[c.id] && (prev[c.id][0] !== c.x || prev[c.id][1] !== c.y)),
+    cartPos: k => { const p = prevCart[k.id]; return p ? [p[0] + (k.x - p[0]) * f, p[1] + (k.y - p[1]) * f] : [k.x, k.y]; }, cartPrev: k => prevCart[k.id] });
   const d = cv.dpr || 1; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(d, 0, 0, d, 0, 0);
   // nation banners above capitals
   ctx.font = '600 12px system-ui'; ctx.textAlign = 'center';
   for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; const p = r3.projectTile(n.cap.x, n.cap.y, 2.4); if (!p) continue; const w = ctx.measureText(n.short).width + 14; ctx.fillStyle = '#11151cd0'; ctx.fillRect(p[0] - w / 2, p[1] - 11, w, 18); ctx.fillStyle = n.col[0]; ctx.fillRect(p[0] - w / 2, p[1] - 11, 3, 18); ctx.fillStyle = '#fff'; ctx.fillText(n.short, p[0] + 1, p[1] + 3); }
   // names when close, and always for the selected citizen
   const close = r3.cam.dist < 24; ctx.font = '600 11px system-ui';
-  for (const c of S.cits) { if (!c.alive || !(close || c.id === sel)) continue; const p = r3.project(c.id); if (!p) continue; ctx.fillStyle = '#000b'; ctx.fillText(c.name, p[0] + 1, p[1] - 3); ctx.fillStyle = c.id === sel ? '#ffe27a' : '#fff'; ctx.fillText(c.name, p[0], p[1] - 4); }
+  drawEmotes(now, id => { const p = r3.project(id); return p ? [p[0], p[1] - 2] : null; }, r3.cam.dist < 30, (x, y, up) => r3.projectTile(x, y, up));
+  for (const c of BN.alive()) { if (!(close || c.id === sel) || c.in) continue; const p = r3.project(c.id); if (!p) continue; ctx.fillStyle = '#000b'; ctx.fillText(c.name, p[0] + 1, p[1] - 3); ctx.fillStyle = c.id === sel ? '#ffe27a' : '#fff'; ctx.fillText(c.name, p[0], p[1] - 4); }
   ctx.font = '500 12px system-ui';
   drawBubbles(now, id => { const p = r3.project(id); return p ? [p[0], p[1] - (close || id === sel ? 16 : 4)] : null; });
-  updateHeader();
+  updateHeader(); updateTicker(now);
 }
 function focusCapital() { if (!r3 || !S) return; const n = Object.values(S.nats).find(n => n.alive); const c = n ? n.cap : S.camp; r3.focus(c.x, c.y); }
 
@@ -311,7 +356,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); if (view3d && r3) { r3.g
 function pick(e) {
   const r = cv.getBoundingClientRect(); const wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z;
   let best = 0, bd = Math.max(14, 22 / cam.z);
-  for (const c of S.cits) { if (!c.alive) continue; const d = Math.hypot((c.x + 0.5) * T - wx, (c.y + 0.5) * T - wy); if (d < bd) { bd = d; best = c.id; } }
+  for (const c of BN.alive()) { if (c.in) continue; const d = Math.hypot((c.x + 0.5) * T - wx, (c.y + 0.5) * T - wy); if (d < bd) { bd = d; best = c.id; } }
   if (best) select(best, true);
 }
 function select(id, fromMap) { sel = id; follow = false; setTab('cit'); dirtyPanels = true; renderPanels();
@@ -336,6 +381,7 @@ const ICONS = { tech: '💡', festival: '🎉', teach: '📚', gift: '🎁', soc
 const icon = t => ICONS[t] || '•';
 const GROUP = { tech: 'tech', festival: 'social', teach: 'social', gift: 'social', social: 'social', birth: 'life', marriage: 'life', death: 'life', age: 'life', nation: 'pol', election: 'pol', law: 'pol', diplomacy: 'pol', crime: 'pol', build: 'work', trade: 'work', misc: 'work' };
 function when(t) { return `Year ${BN.yearOf(t)} · ${BN.SEASONS[BN.seasonOf(t)]}`; }
+function clockOf(t) { return `${when(t)} · Day ${(BN.dayOf(t) % BN.YDAYS) + 1} · ${BN.clock(t)}`; }
 function chronItem(e, isNew) {
   const li = el('li', isNew ? 'new' : '');
   li.innerHTML = `<span class="ic">${icon(e.type)}</span><span class="tx"><span>${esc(e.text)}</span><div class="tm">${when(e.t)}</div></span>`;
@@ -363,7 +409,7 @@ $('#filters').onclick = e => { const b = e.target.closest('button'); if (!b) ret
 /* ---------- panels ---------- */
 function setTab(t) { tab = t; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); dirtyPanels = true; }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { setTab(b.dataset.tab); renderPanels(); } };
-function who(c, extra) { if (!c) return ''; return `<span class="who ${c.alive ? '' : 'dead'}" data-id="${c.id}"><i class="dot" style="background:${c.col}"></i><span class="nm">${esc(c.name)}</span>${extra || ''}</span>`; }
+function who(c, extra) { if (!c) return ''; if (c.arch) return `<span class="who dead"><i class="dot" style="background:#555"></i><span class="nm">${esc(c.name)}</span> <span class="muted">(${c.born}–${c.died})</span></span>`; return `<span class="who ${c.alive ? '' : 'dead'}" data-id="${c.id}"><i class="dot" style="background:${c.col}"></i><span class="nm">${esc(c.name)}</span>${extra || ''}</span>`; }
 function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
 function renderPanels() {
   if (!S) return; dirtyPanels = false;
@@ -373,7 +419,7 @@ function updateHeader() {
   if (!S) return;
   if (updateHeader.t === S.t && updateHeader.m === mode) return; updateHeader.t = S.t; updateHeader.m = mode;
   const al = S.cits.filter(c => c.alive), nats = Object.values(S.nats).filter(n => n.alive);
-  $('#when').textContent = when(S.t);
+  $('#when').textContent = clockOf(S.t);
   $('#popChip').textContent = '👥 ' + al.length; $('#natChip').textContent = '🏛 ' + nats.length + (nats.length === 1 ? ' nation' : ' nations');
   const ai = S.ai || {}, on = ai.mode === 'model' && ai.model;
   $('#mindChip').textContent = on ? '🧠 ' + ai.model.replace(/-0309|-non-reasoning/g, '') : '🧠 scripted minds'; $('#mindChip').classList.toggle('on', !!on);
@@ -388,7 +434,7 @@ function renderCensus() {
   const maxP = Math.max(10, ...hist.map(h => h.p)), t0 = hist[0] ? hist[0].t : 0, t1 = Math.max(t0 + 1, S.t);
   const pts = hist.map(h => `${(h.t - t0) / (t1 - t0) * 300},${100 - h.p / maxP * 92}`).join(' ');
   let html = `<div class="cards">
-    <div class="stat"><b>${al.length}</b><span>alive (cap ${BN.CAP})</span></div><div class="stat"><b>${st.births}</b><span>born</span></div><div class="stat"><b>${st.deaths}</b><span>died</span></div>
+    <div class="stat"><b>${al.length}</b><span>alive</span></div><div class="stat"><b>${st.births}</b><span>born</span></div><div class="stat"><b>${st.deaths}</b><span>died</span></div>
     <div class="stat"><b>${Object.keys(gens).length ? Math.max(...Object.keys(gens).map(Number)) : 1}</b><span>generations</span></div><div class="stat"><b>${Object.values(S.hh).filter(h => h.members.some(id => (BN.byId(id) || {}).alive)).length}</b><span>households</span></div><div class="stat"><b>${kids}/${elders}</b><span>children / elders</span></div></div>
     <h3>Population</h3><div class="chart"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#ffc914" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="0,100 ${pts} 300,100" fill="#ffc91422" stroke="none"/></svg><div class="muted" style="font-size:11px;display:flex;justify-content:space-between"><span>${when(t0)}</span><span>peak ${maxP}</span><span>now</span></div></div>
     <h3>Generations alive</h3><div class="bars">${Object.keys(gens).sort((a, b) => a - b).map(g => `<span>Generation ${g}</span><span class="b"><i style="width:${gens[g] / al.length * 100}%;background:#29b6f6"></i></span><span>${gens[g]}</span>`).join('')}</div>
@@ -510,21 +556,39 @@ function bondsHtml(c) {
   if (!fr.length && !rv.length) return '';
   return `<h3>Lasting bonds</h3><div class="links">${fr.map(o => who(o, ' <span class="tag allied" style="margin:0">friend</span>')).join('')}${rv.map(o => who(o, ' <span class="tag rivals" style="margin:0">rival</span>')).join('')}</div>`;
 }
-const TASKS = { tinker: () => 'working on an invention', fest: () => 'celebrating at the festival', give: () => 'bringing a gift', gather: c => ({ f: 'gathering food', w: 'cutting wood', s: 'quarrying stone' })[c.task.r] || 'gathering', deliver: () => 'hauling supplies', deposit: () => 'storing supplies', build: () => 'building', eat: () => 'eating', sleep: () => 'sleeping', talk: () => 'chatting', seek: () => 'looking for someone to talk to', wander: () => 'wandering', explore: () => 'exploring', idle: () => 'taking a breather', steal: () => 'eyeing someone else’s food' };
+const JOBN = { farmer: 'farmer', fisher: 'fisher', woodcutter: 'woodcutter', mason: 'stonemason', builder: 'builder', smith: 'smith at the forge', miller: 'miller', teacher: 'teacher', scholar: 'scholar', keeper: 'granary keeper', trader: 'trader at the market', leader: 'leader' };
+const WORKN = { farmer: 'tending the fields', fisher: 'fishing for the family', woodcutter: 'cutting wood', mason: 'quarrying stone', builder: 'building', smith: 'forging tools', miller: 'grinding grain', teacher: 'teaching at the school', scholar: 'studying and inventing', keeper: 'keeping the granary', trader: 'trading at the market', leader: 'governing at the hall' };
+function statusOf(c) {
+  const a = c.act, b = c.in ? S.bld[c.in] : null, where = b ? (b.type === 'home' ? ' at home' : ' in the ' + BN.BTYPES[b.type].name.toLowerCase()) : '';
+  if (c.wait > S.t && c.face) { const o = BN.byId(c.face); return 'talking with ' + (o ? o.name : 'someone'); }
+  if (!a) return 'taking a breather';
+  const walk = c.path.length ? 'on the way: ' : '';
+  switch (a.k) {
+    case 'sleep': return walk + (a.d && a.d <= 2 * BN.TPH ? 'napping' : 'asleep') + (where || (c.path.length ? '' : ' under the stars'));
+    case 'eat': return walk + 'having a meal' + where;
+    case 'work': return walk + (WORKN[a.job] || 'working');
+    case 'fetch': return walk + 'fetching building materials'; case 'deliver': return walk + 'hauling materials to the site'; case 'deposit': return walk + "storing the day's goods";
+    case 'school': return walk + 'at school'; case 'play': return walk + 'playing'; case 'fest': return walk + 'celebrating at the festival'; case 'idle': return 'resting' + where;
+    case 'seek': { const o = BN.byId(a.who); return 'going to see ' + (o ? o.name : 'someone'); }
+    case 'hobby': return walk + (HN[a.h] || a.h) + (a.who && BN.byId(a.who) ? ' with ' + BN.byId(a.who).name : '');
+  }
+  return a.k;
+}
+function archived(id) { for (const r of S.arch || []) if (r[0] === id) return { id, name: r[1], gen: r[2], born: r[3], died: r[4], alive: false, col: '#555', arch: true }; return null; }
 function renderCit() {
   const p = $('#p-cit'); const c = sel ? BN.byId(sel) : null;
   if (!c) { p.innerHTML = '<div class="empty">Tap a citizen on the map to see their life.</div>'; return; }
   const age = Math.floor(BN.ageOf(c)), n = c.nat ? S.nats[c.nat] : null, hh = c.hh ? S.hh[c.hh] : null, partner = c.partner ? BN.byId(c.partner) : null;
-  const parents = c.p.map(id => BN.byId(id)).filter(Boolean), kids = c.kids.map(id => BN.byId(id)).filter(Boolean);
+  const parents = c.p.map(id => BN.byId(id) || archived(id)).filter(Boolean), kids = c.kids.map(id => BN.byId(id)).filter(Boolean);
   const isLeader = n && n.alive && n.leader === c.id;
   const rel = Object.entries(c.rel).map(([id, v]) => [BN.byId(+id), v]).filter(([o]) => o && o.alive && o.id !== c.partner && !c.p.includes(o.id) && !c.kids.includes(o.id));
   const friends = rel.filter(r => r[1] > 0.15).sort((a, b) => b[1] - a[1]).slice(0, 5), rivals = rel.filter(r => r[1] < -0.05).sort((a, b) => a[1] - b[1]).slice(0, 3);
   const bar = (lab, v, col) => `<span>${lab}</span><span class="b"><i style="width:${Math.max(2, Math.min(100, v))}%;background:${col}"></i></span><span>${Math.round(v)}</span>`;
   const TRN = { coop: ['Cooperation', '#5bd08a'], amb: ['Ambition', '#ffc914'], cur: ['Curiosity', '#29b6f6'], agg: ['Aggression', '#ff6b6b'], gen: ['Generosity', '#ff7eb6'] };
   const mind = c.ai && c.ai.until >= S.t;
-  const status = !c.alive ? `Died in ${when(c.died)} (${esc(c.cause || 'unknown')})` : c.task && TASKS[c.task.k] ? TASKS[c.task.k](c) : 'resting';
+  const status = !c.alive ? `Died in ${when(c.died)} (${esc(c.cause || 'unknown')})` : statusOf(c);
   p.innerHTML = `<div class="prof"><div class="hd"><canvas id="ava" width="128" height="128"></canvas><div><h2>${esc(c.name)} ${isLeader ? '👑' : ''}</h2>
-    <div class="sub">${c.alive ? `Age ${age}` : 'Remembered'} · Generation ${c.gen} · ${n ? 'citizen of ' + esc(n.short) : 'no nation'}</div><div class="sub">Now: ${status}</div></div></div>
+    <div class="sub">${c.alive ? `Age ${age}` : 'Remembered'} · Generation ${c.gen} · ${n ? 'citizen of ' + esc(n.short) : 'no nation'}</div><div class="sub">${c.alive && c.job && BN.ageOf(c) >= 16 ? 'Work: ' + esc(JOBN[c.job] || c.job) + ' · ' : ''}Now: ${esc(status)}</div></div></div>
     ${c.alive ? `<button class="btn ghost follow" id="followBtn">${follow ? 'Stop following' : '📍 Follow on map'}</button>` : ''}
     <h3>Traits</h3><div class="bars">${BN.TR.map(k => bar(TRN[k][0], c.tr[k] * 100, TRN[k][1])).join('')}</div>
     ${c.sk ? `<h3>Skills</h3><div class="bars">${bar('Farming', c.sk.f * 100, '#e9cf4a')}${bar('Woodcraft', c.sk.w * 100, '#b07a46')}${bar('Masonry', c.sk.s * 100, '#aab0bd')}${bar('Building', c.sk.b * 100, '#ff9f43')}${bar('Education', (c.edu || 0) * 100, '#29b6f6')}</div>` : ''}

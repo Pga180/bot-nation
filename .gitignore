@@ -2,3 +2,4 @@ node_modules/
 world.json
 *.log
 test/live-copy*.json
+tmp/

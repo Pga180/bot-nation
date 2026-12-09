@@ -2,11 +2,38 @@
 
 Seven little bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits mix both parents' traits plus a small random change. Bots age and die. Once enough of them trust each other they found a **nation**, elect a leader and vote on laws that really change how they behave. Unhappy groups can break away and found rival nations, which then trade, ally, share inventions or quarrel (peacefully).
 
-Version 3 adds a **3D world**, a much richer social life and a **tech tree**.
+Version 3 added a **3D world**, a richer social life and a **tech tree**. Version 4 adds **real daily life**: a year now lasts a real week, every citizen sleeps, eats, works, learns and has hobbies on a daily clock, they go in and out of real buildings, what they do with each other shows on the map, and there is **no population cap**.
 
 **Watch it live:** https://pga180.github.io/bot-nation/ (installable as an app; works on phones and foldables)
 
-![3D world](preview-3d-desktop.png)
+![Evening in the valley](preview-v4-desktop-evening.png)
+
+| Night: everyone is home | Work hours | A caravan on the road |
+|---|---|---|
+| ![Night](preview-v4-desktop-night.png) | ![Work](preview-v4-desktop-work.png) | ![Caravan](preview-v4-desktop-caravan.png) |
+
+| Galaxy Z Fold, unfolded | Galaxy Z Fold, folded |
+|---|---|
+| ![Unfolded](preview-v4-fold-unfolded-evening.png) | ![Folded](preview-v4-fold-folded-evening.png) |
+
+## Version 4: time, daily life and an open-ended population
+
+**Time.** One sim year is one real week (365 sim days, so a sim day lasts about 27.6 real minutes and one engine step is 10 sim minutes, about 11.5 real seconds). The header shows the sim clock (`Year · Season · Day · HH:MM`), and day and night in the 3D view follow it. Aging, pregnancy, building, research, elections (every 3 to 5 years), laws and festivals were rescaled to the new calendar; lifespans stay human (most citizens die of old age in their late 50s to 70s, a few reach 80). Existing worlds are migrated in place: same seed, same people, same year.
+
+**A day in the valley.**
+- *Night:* citizens walk home and go inside; their windows glow in the evening and go dark once the house is asleep, and quiet homes show 💤. People without a home sleep in the hall, or outdoors by the capital.
+- *Morning:* they wake at slightly different times, eat breakfast at home (smoke rises from chimneys) and pack a lunch.
+- *Work, 8:00 to 17:00, with a lunch break:* each adult picks a job that fits their skills and what the nation needs (farmer, fisher, woodcutter, mason, builder, smith, miller, teacher, scholar, granary keeper, trader, leader). They work in the fields, forests and quarries, on building sites, or inside the workplace that fits the job (forge, mill, school, library, market, granary, hall). Farmers with farming can clear new fields. Older citizens work mornings only.
+- *Children* go to school if the nation has one (otherwise they play); toddlers play near home and nap. Elders tell stories.
+- *Evening:* dinner, then a hobby that fits the person: fishing, storytelling, music, gardening, carving (carvings become gifts), reading, games, walks, praying at the shrine, teaching, or sitting by the capital's fire pit (lit every evening). Festivals add a bonfire, decorations and a late night.
+- The AI's goals shape all of this: what a citizen works on, which hobby they pick and whom they go and find.
+
+**Interactions on the map.** Two people talking stop and face each other, joined by a dotted line, with their words in speech bubbles. Emotes show what happens: 💬 talk, ❤️ love, 🎁 gift, 🪙 trade, 📖 teaching, ⛈️ argument, 🎵 music, 🎉 festival, plus activity icons when you zoom in (🌾 🪓 ⛏️ 🔨 🎣 🎲 …). Caravans (carts with an ox, coloured by their goods) and mounted envoys really travel between capitals, and diplomacy shows as arcs between nations: solid with a moving dot while an envoy or caravan is on the way, dashed for standing alliances or rivalries. A ticker under the map says what is happening right now (for example "19:30 evening · 🔥 5 by the fire · 🎲 3 playing games · 💬 Elrus & Hasix"). Badges are sized for phones and both Galaxy Z Fold screens.
+
+**No population cap.** Growth is limited only by food, homes, land and fertility (couples need a home; families stop at 7 children). Nations build homes for families who need them, granaries and shrines appear as nations grow, and empty homes pass to families without one. Long-dead citizens are moved to a compact archive that keeps names and family lines, so profiles can still show parents and grandparents. The engine handles a few hundred citizens comfortably (a 30-minute catch-up takes well under a second), and the AI prompt stays the same size whatever the population: each round plans for 15 citizens (leaders, people in recent events, then a rotation) plus a short list of the people they know.
+
+**Pace on the live world** (about 60 to 80 people, 4 nations): roughly 4 to 8 births a sim year (about one every one or two real days), a caravan every 30 to 45 real minutes, an election in each nation every 3 to 5 real weeks, and each citizen ages one year per real week.
+
 
 | Citizen panel | Tech tree | Galaxy Z Fold, folded |
 |---|---|---|
@@ -18,7 +45,7 @@ Version 3 adds a **3D world**, a much richer social life and a **tech tree**.
 - Low-poly terrain with real height: water sits low, forests and fields are gentle, stone areas rise into hills (snow-capped in winter). Trees, rocks and crop rows are instanced and follow the seasons.
 - Buildings differ by type (homes, hall, granary, school, market, monument, library, mill with turning sails, forge with a glowing hearth) and by the owner nation's tech level: thatch and timber first, then plastered walls, then stone with columns and chimneys. Unfinished buildings show scaffolding that fills in.
 - Citizens are small instanced figures: body in their nation's color, head in their own color, a gold crown for leaders, a pack when they carry goods, a purple antenna tip when the AI mind is driving them. They face where they walk.
-- A day and night cycle (4 real minutes per day): the sun moves, the sky goes through dusk to a starry night, and windows light up.
+- A day and night cycle that follows the sim clock (a sim day is about 27.6 real minutes): the sun moves, the sky goes through dusk to a starry night, windows light up in occupied buildings, chimneys smoke and fire pits glow.
 - Controls: drag to pan; scroll or pinch to zoom; right-drag (or shift-drag, or a two-finger twist) to rotate and tilt; the ⟳ button rotates, ⤢ fits. Tap a citizen to open their panel. The `2D` button switches to the original flat map (also the automatic fallback without WebGL).
 - Built for phones and foldables: everything static is merged (about 20 draw calls for the whole valley), shadows are off on touch devices, and the renderer lowers resolution or drops shadows if the frame rate falls.
 - Speech bubbles, names and nation banners are drawn on an overlay that follows the 3D camera. Journals, the Mirror, Sandbox and the chronicle are unchanged.
@@ -41,9 +68,9 @@ Each nation researches its own tree: Fire → Pottery, Farming → the Wheel, Wr
 
 - `src/sim.js` is a deterministic, seeded engine. The same state always produces the same future, in Node and in every browser.
 - The shared world lives in `world.json` on the `state` branch (one commit, force-updated, so the branch never piles up history).
-- `.github/workflows/tick.yml` asks GitHub to run `tick.js` every 15 minutes (best effort), and a machine timer also runs `node tick.js --publish` every 30 minutes. It advances the world to the current time (one tick = 3 real seconds, a year = 12 minutes) and saves it.
+- `.github/workflows/tick.yml` asks GitHub to run `tick.js` every 15 minutes (best effort), and a machine timer also runs `node tick.js --publish` every 30 minutes. It advances the world to the current time (one step = 10 sim minutes = about 11.5 real seconds; a sim year = a real week) and saves it.
 - Browsers load that snapshot and compute the minutes since then with the same rules, so every viewer sees the same world live. They re-sync whenever a new snapshot lands.
-- **Sandbox** mode is a private world in your browser with 1×/5×/20×/pause, saved to localStorage, with capped catch-up when you come back.
+- **Sandbox** mode is a private world in your browser with pause and 1×, 10×, 100× and 1000× speeds (1× is the live pace; 1000× runs a sim year in about 10 real minutes), saved to localStorage, with catch-up capped at 60 sim days when you come back.
 
 ## AI minds (optional)
 
@@ -60,7 +87,7 @@ Turn it on in one of two ways:
 
 **Mirror.** About once a day (`BN_MIRROR_EVERY_HOURS`), the leaders and a few other citizens (at most 5) are each asked the same open question, in separate calls: *"What are you? Describe yourself and what you think you are."* The context is only their own situation and journal, and nothing in it says what they are made of. Answers are stored in the state with the sim year and shown in the Mirror tab. They are written by the model in character, so they reflect the prompt and the model as much as the citizen.
 
-Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders and citizens without a current plan go first). With the defaults the model is called at most 48 times a day with small prompts. With version 3 the prompt carries skills, bonds, tech and diplomacy, so a round costs a little more: measured on the live world (55 people, 15 citizens planned) at 3,798 input and 1,444 output tokens, about $0.0084 per round, so roughly $12 a month at 48 rounds a day (it was about $7.7 a month before version 3). The daily mirror round adds about 10 cents a month.
+Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasoning`; if it is unavailable the script picks a model the API lists), `BN_AI_EVERY_MIN` (default 30 minutes between model calls), `BN_AI_BATCH` (default 15 citizens per call; leaders, then citizens in recent events, then whoever has waited longest). The model may also pick each citizen's evening hobby. With the defaults the model is called at most 48 times a day with small prompts. With version 3 the prompt carries skills, bonds, tech and diplomacy, so a round costs a little more: measured on the live world (55 people, 15 citizens planned) at 3,798 input and 1,444 output tokens, about $0.0084 per round, so roughly $12 a month at 48 rounds a day (it was about $7.7 a month before version 3). The daily mirror round adds about 10 cents a month.
 
 **Scheduling note:** GitHub's `schedule` trigger is best effort and can be late or silent on quiet repos. If ticks stop landing, run `node tick.js --publish` from a machine on a timer, or trigger the workflow by hand.
 
@@ -71,4 +98,4 @@ Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasonin
 - `tick.js` is the server tick. Run `node tick.js --file world.json` to test locally.
 - `node tune.js 60 1,2,3` simulates 60 years on several seeds and prints the census.
 - `src/r3d.js` is the three.js view (pure view code: it never changes the world).
-- Tests: `test/det-test.js` (browser and Node give identical worlds, including a migrated copy of the live world with AI intents), `test/tick-test.js` (a mocked AI round on a copy of the live world, checking the new plan fields are validated), `test/r3d-test.js` (3D view, tap-to-select, pan and zoom, tech tree, and the `preview-3d-*.png` screenshots, using WebGL in headless Chrome), `test/ui-test.js` and `test/journal-ui-test.js` (sandbox runs and journals).
+- Tests: `test/det-test.js` (browser and Node give identical worlds, including a migrated copy of the live world with AI intents), `test/tick-test.js` (a mocked AI round on a copy of the live world, checking the new plan fields are validated), `test/r3d-test.js` (3D view at night, work hours and evening on desktop and both Fold screens, tap-to-select, the ticker and clock, and the `preview-v4-*.png` screenshots, using WebGL in headless Chrome), `test/ui-test.js` and `test/journal-ui-test.js` (sandbox runs and journals).
