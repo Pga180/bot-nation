@@ -1237,7 +1237,7 @@ function applyIntents(state, list, untilTicks, meta) {
     c.ai.hits = 0; c.ai.hobby = HOBBIES.includes(a.hobby) ? a.hobby : ''; c.jd = -1;
     if (n && n.leader === c.id && a.diplo && typeof a.diplo === 'object') { const d = {}; for (const k in a.diplo) { const o = S.nats[k]; if (o && o.alive && o.id !== n.id && DIPLO.includes(a.diplo[k])) { d[o.id] = a.diplo[k]; mark(n, o, a.diplo[k]); } } if (Object.keys(d).length) c.ai.diplo = d; }
     if (c.ai.goal === 'festival' && !(n && n.leader === c.id)) c.ai.goal = 'social';
-    const jl = (Array.isArray(a.journal) ? a.journal : a.journal ? [a.journal] : []).map(x => String(x).replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, JR_CHARS);
+    const jl = (Array.isArray(a.journal) ? a.journal : a.journal ? [a.journal] : []).map(x => String(x).replace(/\s+/g, ' ').trim().replace(/^(Y\d+:\s*)+/, '')).filter(Boolean).slice(0, 2).join(' ').slice(0, JR_CHARS);
     if (jl) { c.jr = c.jr || []; c.jr.push({ t: S.t, text: jl }); if (c.jr.length > JR_KEEP) c.jr.splice(0, c.jr.length - JR_KEEP); }
     applied++;
   }
@@ -1262,9 +1262,9 @@ const clock = t => { const m = Math.floor((t % DAY) * 10), h = Math.floor(m / 60
 function brief(state, opts) {
   use(state);
   const al = alive(), ids = opts && opts.ids ? new Set(opts.ids) : null;
-  const nats = Object.values(S.nats).filter(n => n.alive).map(n => ({ id: n.id, name: n.name, leader: n.leader, laws: n.laws.map(l => l.id), pop: members(n).length, store: { f: Math.round(n.store.f), w: Math.round(n.store.w), s: Math.round(n.store.s) }, election_in_years: r2((n.nextElection - S.t) / YEAR), ties: n.ties, tech: Object.keys(n.tech), researching: n.rt ? `${n.rt} ${Math.round(100 * (n.prog[n.rt] || 0) / TECH[n.rt].cost)}%` : '', can_research: availTech(n), festival_ready: !n.fest && S.t - n.lastFest >= YEAR * 0.75 }));
+  const nats = Object.values(S.nats).filter(n => n.alive).map(n => ({ id: n.id, name: n.name, leader: n.leader, laws: n.laws.map(l => l.id), pop: members(n).length, store: { f: Math.round(n.store.f), w: Math.round(n.store.w), s: Math.round(n.store.s) }, election_in_years: r2((n.nextElection - S.t) / YEAR), ties: n.ties, tech: Object.keys(n.tech).length === Object.keys(TECH).length ? 'all' : Object.keys(n.tech), researching: n.rt ? `${n.rt} ${Math.round(100 * (n.prog[n.rt] || 0) / TECH[n.rt].cost)}%` : '', can_research: availTech(n), festival_ready: !n.fest && S.t - n.lastFest >= YEAR * 0.75 }));
   const line = c => {
-    const rel = Object.entries(c.rel).filter(([k]) => byId[k] && byId[k].alive).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `${k}:${v.toFixed(2)}`).join(' ');
+    const rel = Object.entries(c.rel).filter(([k]) => byId[k] && byId[k].alive).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `${k}:${+v.toFixed(1)}`).join(' ');
     const hh = hhOf(c), bonds = { friends: [], rivals: [] };
     for (const k in S.bonds) { const [x, y] = k.split('-').map(Number); if (x === c.id || y === c.id) bonds[S.bonds[k]].push(x === c.id ? y : x); }
     const extra = `|job ${c.job || '-'}|now ${doing(c)}|skill f${c.sk.f.toFixed(1)} w${c.sk.w.toFixed(1)} s${c.sk.s.toFixed(1)} b${c.sk.b.toFixed(1)}|edu ${c.edu.toFixed(1)}${c.mentor ? '|mentor ' + c.mentor : ''}${bonds.friends.length ? '|friends ' + bonds.friends.slice(0, 4).join(',') : ''}${bonds.rivals.length ? '|rivals ' + bonds.rivals.slice(0, 3).join(',') : ''}`;
@@ -1276,7 +1276,7 @@ function brief(state, opts) {
   if (ids) { const ref = new Set(); for (const n of Object.values(S.nats)) if (n.alive && n.leader) ref.add(n.leader);
     for (const id of ids) { const c = byId[id]; if (!c) continue; if (c.partner) ref.add(c.partner); if (c.mentor) ref.add(c.mentor); for (const p of c.p) ref.add(p);
       for (const [k] of Object.entries(c.rel).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4)) ref.add(+k); }
-    others = [...ref].filter(k => !ids.has(k) && byId[k] && byId[k].alive).sort((a, b) => a - b).slice(0, 40).map(k => { const o = byId[k]; return `${o.id}|${o.name}|age ${Math.floor(ageOf(o))}|nat ${o.nat || '-'}`; }); }
+    others = [...ref].filter(k => !ids.has(k) && byId[k] && byId[k].alive).sort((a, b) => a - b).slice(0, 24).map(k => { const o = byId[k]; return `${o.id}|${o.name}|age ${Math.floor(ageOf(o))}|nat ${o.nat || '-'}`; }); }
   return { year: yearOf(S.t), season: SEASONS[season()], time: `day ${(dayOf(S.t) % YDAYS) + 1} of 365, ${clock(S.t)}`, population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name + (v.tech ? ' (needs ' + v.tech + ')' : '')])), techs: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name + (v.req.length ? ' (needs ' + v.req.join('+') + ')' : '')])), citizens: cits, others,
     recent: S.events.slice(-8).map(e => e.text) };
 }
