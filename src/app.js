@@ -26,7 +26,7 @@ let quiet = false;
 const hooks = {
   say(id, text, to) { if (quiet) return; const now = performance.now(); bubbles.push({ id, text, to, at: now }); if (bubbles.length > 40) bubbles.shift();
     talkLog.push({ t: S.t, id, to, text }); if (talkLog.length > 150) talkLog.shift(); if (chronFilter === 'talk') dirtyPanels = true; },
-  ev(e) { if (quiet) return; addChron(e, true); dirtyPanels = true; if ((/birth|nation|election|law|death|marriage|festival/.test(e.type) && Math.random() < 0.5) || e.type === 'tech') toast(icon(e.type) + ' ' + e.text); },
+  ev(e) { if (e.tag) noteAlert(e, quiet); if (quiet) return; addChron(e, true); dirtyPanels = true; if ((/birth|nation|election|law|death|marriage|festival/.test(e.type) && Math.random() < 0.5) || e.type === 'tech') toast(icon(e.type) + ' ' + e.text); },
 };
 function step(n) { for (const c of BN.alive()) prev[c.id] = [c.x, c.y]; prevCart = {}; for (const k of S.carts || []) prevCart[k.id] = [k.x, k.y]; BN.advance(S, n || 1, hooks); lastTickPerf = performance.now(); }
 
@@ -47,7 +47,7 @@ function frame(now) {
     if (acc > tickLen * 4) acc = 0; // the device cannot keep up: run as fast as it can
   }
   frame.last = now;
-  draw(now);
+  draw(now); ambient(now);
   if (dirtyPanels && (!frame.lp || now - frame.lp > 700)) { frame.lp = now; renderPanels(); }
   if (mode === 'live' && Date.now() - lastPoll > POLL_MS) poll();
   if (mode === 'sandbox' && (!frame.ls || now - frame.ls > 8000)) { frame.ls = now; saveSandbox(); }
@@ -223,7 +223,16 @@ function drawBot(g, x, y, s, c, opts) {
   g.restore();
 }
 function leaderSet() { const s = new Set(); for (const id in S.nats) { const n = S.nats[id]; if (n.alive && n.leader) s.add(n.leader); } return s; }
-function posOf(c, f) { const p = prev[c.id]; if (!p) return [c.x, c.y]; return [p[0] + (c.x - p[0]) * f, p[1] + (c.y - p[1]) * f]; }
+/* fluid motion (view only): each figure eases toward its engine position, with a small personal offset so walkers never stack or teleport */
+const disp = {};
+function rawPos(c, f) { const p = prev[c.id]; if (!p) return [c.x, c.y]; const e = f * f * (3 - 2 * f) * 0.35 + f * 0.65; return [p[0] + (c.x - p[0]) * e, p[1] + (c.y - p[1]) * e]; }
+function posOf(c, f) {
+  const r = rawPos(c, f), h1 = hash(c.id, c.x * 7 + c.y), h2 = hash(c.y * 13 + c.x, c.id), still = !c.path.length && !(prev[c.id] && (prev[c.id][0] !== c.x || prev[c.id][1] !== c.y));
+  const now = performance.now(), tx = r[0] + (h1 - 0.5) * 0.44 + (still ? Math.sin(now / 2300 + c.id) * 0.06 : 0), ty = r[1] + (h2 - 0.5) * 0.44 + (still ? Math.cos(now / 2900 + c.id) * 0.06 : 0);
+  let d = disp[c.id]; if (!d || Math.abs(d[0] - tx) + Math.abs(d[1] - ty) > 6) { d = disp[c.id] = [tx, ty, now]; return d; }
+  const dt = Math.min(0.1, (now - d[2]) / 1000); if (dt > 0) { const k = 1 - Math.exp(-dt * 9); d[0] += (tx - d[0]) * k; d[1] += (ty - d[1]) * k; d[2] = now; }
+  return d;
+}
 function wrapText(g, text, maxW) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 3); }
 function draw(now) {
   if (view3d && r3) return draw3d(now);
@@ -260,7 +269,7 @@ function draw(now) {
   updateHeader(); updateTicker(now);
 }
 /* icons over heads: what people are doing and who they are meeting. Interactions always show; activities only when zoomed in. */
-const EMO = { talk: '💬', heart: '❤️', gift: '🎁', coin: '🪙', book: '📖', storm: '⛈️', hug: '🤗', music: '🎵', party: '🎉', play: '⚽', fish: '🎣', story: '📜', garden: '🌱', carve: '🪵', games: '🎲', pray: '🙏', fire: '🔥', walk: '🚶', farm: '🌾', axe: '🪓', pick: '⛏️', hammer: '🔨' };
+const EMO = { talk: '💬', heart: '❤️', gift: '🎁', coin: '🪙', book: '📖', storm: '⛈️', hug: '🤗', music: '🎵', party: '🎉', play: '⚽', fish: '🎣', story: '📜', garden: '🌱', carve: '🪵', games: '🎲', pray: '🙏', fire: '🔥', walk: '🚶', farm: '🌾', axe: '🪓', pick: '⛏️', hammer: '🔨', ill: '🤒', sad: '😢' };
 const SOCIAL = { talk: 1, heart: 1, gift: 1, coin: 1, storm: 1, hug: 1, party: 1, music: 1 };
 function drawEmotes(now, scr, close, tileScr) {
   const r = cv.getBoundingClientRect(), shown = []; let n = 0; const max = close ? 90 : 45;
@@ -378,8 +387,10 @@ function setView(on) {
 
 /* ---------- chronicle ---------- */
 const ICONS = { tech: '💡', festival: '🎉', teach: '📚', gift: '🎁', social: '🫂', birth: '🍼', marriage: '🏡', death: '🕯️', age: '🎓', nation: '🏛️', election: '🗳️', law: '📜', diplomacy: '🤝', crime: '⚖️', build: '🔨', trade: '⚖', misc: '✨', talk: '💬' };
+ICONS.song = '🎵'; ICONS.weather = '🌦️'; ICONS.rare = '🌠'; ICONS.health = '🤒'; ICONS.famine = '🥣'; ICONS.migrate = '🧳'; ICONS.career = '🧭'; ICONS.wish = '✨';
 const icon = t => ICONS[t] || '•';
 const GROUP = { tech: 'tech', festival: 'social', teach: 'social', gift: 'social', social: 'social', birth: 'life', marriage: 'life', death: 'life', age: 'life', nation: 'pol', election: 'pol', law: 'pol', diplomacy: 'pol', crime: 'pol', build: 'work', trade: 'work', misc: 'work' };
+Object.assign(GROUP, { song: 'social', weather: 'work', rare: 'social', health: 'life', famine: 'pol', migrate: 'pol', career: 'work', wish: 'social' });
 function when(t) { return `Year ${BN.yearOf(t)} · ${BN.SEASONS[BN.seasonOf(t)]}`; }
 function clockOf(t) { return `${when(t)} · Day ${(BN.dayOf(t) % BN.YDAYS) + 1} · ${BN.clock(t)}`; }
 function chronItem(e, isNew) {
@@ -413,13 +424,14 @@ function who(c, extra) { if (!c) return ''; if (c.arch) return `<span class="who
 function bindWho(root) { root.querySelectorAll('.who[data-id]').forEach(w => w.onclick = ev => { ev.stopPropagation(); select(+w.dataset.id); }); }
 function renderPanels() {
   if (!S) return; dirtyPanels = false;
-  if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror(); else if (tab === 'tech') renderTech();
+  if (tab === 'songs') renderSongs(); else if (tab === 'alerts') renderAlerts(); else if (tab === 'census') renderCensus(); else if (tab === 'nations') renderNations(); else if (tab === 'cit') renderCit(); else if (tab === 'mirror') renderMirror(); else if (tab === 'tech') renderTech();
 }
 function updateHeader() {
   if (!S) return;
   if (updateHeader.t === S.t && updateHeader.m === mode) return; updateHeader.t = S.t; updateHeader.m = mode;
   const al = S.cits.filter(c => c.alive), nats = Object.values(S.nats).filter(n => n.alive);
   $('#when').textContent = clockOf(S.t);
+  { const w = BN.WX[(S.wx || {}).k] || BN.WX.clear; const fx = S.fx || {}; $('#wxChip').textContent = w.i + ' ' + w.n + (fx.drought > S.t ? ' · drought' : '') + (fx.comet > S.t ? ' · ☄️ comet' : '') + (fx.bumper > S.t ? ' · bumper harvest' : ''); }
   $('#popChip').textContent = '👥 ' + al.length; $('#natChip').textContent = '🏛 ' + nats.length + (nats.length === 1 ? ' nation' : ' nations');
   const ai = S.ai || {}, on = ai.mode === 'model' && ai.model;
   $('#mindChip').textContent = on ? '🧠 ' + ai.model.replace(/-0309|-non-reasoning/g, '') : '🧠 scripted minds'; $('#mindChip').classList.toggle('on', !!on);
@@ -472,7 +484,7 @@ function flag(n) {
   return `<svg viewBox="0 0 60 40">${bg}<g transform="translate(30 20)" fill="#11151c" stroke="#11151c">${SYMP[n.sym] || ''}</g></svg>`;
 }
 function renderNations() {
-  const p = $('#p-nations'), ns = Object.values(S.nats);
+  const p = $('#p-nations'), ns = Object.values(S.nats); setTimeout(() => bindActs(p), 0);
   const alive = ns.filter(n => n.alive), fallen = ns.filter(n => !n.alive);
   if (!alive.length) { p.innerHTML = '<div class="empty">No nation yet. When enough founders trust each other they will found one, usually within the first year or two.</div>'; return; }
   p.innerHTML = alive.map(n => {
@@ -481,6 +493,7 @@ function renderNations() {
     const ties = Object.entries(n.ties || {}).map(([id, t]) => S.nats[id] && S.nats[id].alive ? `<span class="tag ${t}">${t === 'allied' ? '🤝 allied with' : t === 'rivals' ? '⚔ rivals of' : '· neutral with'} ${esc(S.nats[id].short)}</span>` : '').join('');
     const prevLeaders = n.leaders.slice(-5).reverse().map(l => BN.byId(l.id)).filter(Boolean);
     return `<div class="nat"><div class="hd">${flag(n)}<div><b>${esc(n.name)}</b><small>${esc(n.gov)} · founded ${when(n.founded)} · ${ms.length} citizens</small></div></div>
+      <div class="acts"><button class="btn ghost sm" data-wish='${JSON.stringify({ k: 'festival', nat: n.id })}'>🎉 Wish for a festival</button></div>
       <p style="margin:10px 0 4px">Leader: ${L ? who(L, ' 👑') : '<span class="muted">none</span>'} <span class="muted" style="font-size:12px">· next election ${when(n.nextElection)}</span></p>
       ${ties ? '<div>' + ties + '</div>' : ''}
       <p class="muted" style="font-size:12px;margin:8px 0 0">💡 ${Object.keys(n.tech || {}).length}/${Object.keys(BN.TECH).length} technologies${n.rt ? ' · researching ' + esc(BN.TECH[n.rt].name) : ''} · 🤝 ${n.trades || 0} caravans${n.fest && S.t < n.fest.until ? ' · 🎉 festival on now!' : ''}</p>
@@ -489,7 +502,7 @@ function renderNations() {
       <h3>Recent votes</h3>${n.votes.slice(-4).reverse().map(v => `<div class="law"><span>${v.kind === 'election' ? '🗳️' : '📜'} ${esc(v.text)}</span><small>${when(v.t)}</small></div>`).join('') || '<p class="muted">None yet.</p>'}
       <h3>Past leaders</h3><div class="links">${prevLeaders.map(c => who(c)).join('')}</div>
       <h3>Citizens</h3><div class="links">${ms.map(c => who(c, c.id === n.leader ? ' 👑' : '')).join('')}</div></div>`;
-  }).join('') + (fallen.length ? `<h3>Fallen nations</h3><p class="muted">${fallen.map(n => esc(n.name)).join(', ')}</p>` : '');
+  }).join('') + skyHtml() + (fallen.length ? `<h3>Fallen nations</h3><p class="muted">${fallen.map(n => esc(n.name)).join(', ')}</p>` : '');
   bindWho(p);
 }
 function journalHtml(c) {
@@ -564,7 +577,8 @@ function statusOf(c) {
   if (!a) return 'taking a breather';
   const walk = c.path.length ? 'on the way: ' : '';
   switch (a.k) {
-    case 'sleep': return walk + (a.d && a.d <= 2 * BN.TPH ? 'napping' : 'asleep') + (where || (c.path.length ? '' : ' under the stars'));
+    case 'sleep': if (a.sick) return walk + 'resting in bed, unwell';
+      return walk + (a.d && a.d <= 2 * BN.TPH ? 'napping' : 'asleep') + (where || (c.path.length ? '' : ' under the stars'));
     case 'eat': return walk + 'having a meal' + where;
     case 'work': return walk + (WORKN[a.job] || 'working');
     case 'fetch': return walk + 'fetching building materials'; case 'deliver': return walk + 'hauling materials to the site'; case 'deposit': return walk + "storing the day's goods";
@@ -590,6 +604,9 @@ function renderCit() {
   p.innerHTML = `<div class="prof"><div class="hd"><canvas id="ava" width="128" height="128"></canvas><div><h2>${esc(c.name)} ${isLeader ? '👑' : ''}</h2>
     <div class="sub">${c.alive ? `Age ${age}` : 'Remembered'} · Generation ${c.gen} · ${n ? 'citizen of ' + esc(n.short) : 'no nation'}</div><div class="sub">${c.alive && c.job && BN.ageOf(c) >= 16 ? 'Work: ' + esc(JOBN[c.job] || c.job) + ' · ' : ''}Now: ${esc(status)}</div></div></div>
     ${c.alive ? `<button class="btn ghost follow" id="followBtn">${follow ? 'Stop following' : '📍 Follow on map'}</button>` : ''}
+    ${c.alive ? `<div class="thought">💭 “${esc(BN.thoughtOf(c))}”</div><div class="acts">${actBtns(c)}</div>` : ''}
+    ${c.alive ? `<h3>Mood</h3><div class="bars">${bar(moodFace(c.mood) + ' Mood', c.mood || 0, '#5bd08a')}</div>${c.ill ? `<p class="ill">🤒 Unwell: ${esc(BN.ILL[c.ill.k].n)}, resting at home</p>` : ''}${c.prod ? '<p>🌟 Prodigy (' + esc(c.prod) + ')</p>' : ''}${c.stranger ? '<p>🧳 Arrived as a stranger</p>' : ''}${c.call ? '<p>Calling: ' + esc(c.call) + '</p>' : ''}${memHtml(c)}` : ''}
+    ${songsOf(c)}
     <h3>Traits</h3><div class="bars">${BN.TR.map(k => bar(TRN[k][0], c.tr[k] * 100, TRN[k][1])).join('')}</div>
     ${c.sk ? `<h3>Skills</h3><div class="bars">${bar('Farming', c.sk.f * 100, '#e9cf4a')}${bar('Woodcraft', c.sk.w * 100, '#b07a46')}${bar('Masonry', c.sk.s * 100, '#aab0bd')}${bar('Building', c.sk.b * 100, '#ff9f43')}${bar('Education', (c.edu || 0) * 100, '#29b6f6')}</div>` : ''}
     ${learnHtml(c)}
@@ -604,8 +621,82 @@ function renderCit() {
     <h3>Recently said</h3>${c.said.slice().reverse().map(s => `<div class="said">“${esc(s.text)}”<small>${s.to && BN.byId(s.to) ? 'to ' + esc(BN.byId(s.to).name) + ' · ' : ''}${when(s.t)}</small></div>`).join('') || '<p class="muted">Nothing yet.</p>'}
   </div>`;
   const a = p.querySelector('#ava'); if (a) { const g = a.getContext('2d'); g.fillStyle = '#1c2330'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); drawBot(g, 64, 70, 96, c, { leader: isLeader, tip: mind ? '#a78bfa' : '#ff4d4d' }); }
-  const fb = p.querySelector('#followBtn'); if (fb) fb.onclick = () => { follow = !follow; if (follow && cam.z < cam.fit * 1.8) cam.z = cam.fit * 2.2; renderCit(); };
+  const fb = p.querySelector('#followBtn'); if (fb) fb.onclick = () => { follow = !follow; if (follow && cam.z < cam.fit * 1.8) cam.z = cam.fit * 2.2; if (follow && r3) r3.followIn(); renderCit(); };
+  bindActs(p); bindPlay(p);
   bindWho(p);
+}
+
+/* ---------- v5: moods, songs, wishes ---------- */
+const moodFace = m => m >= 75 ? '😄' : m >= 55 ? '🙂' : m >= 35 ? '😐' : m >= 20 ? '😟' : '😢';
+const MEMN = { gift: '🎁 a gift from', quarrel: '⛈️ a quarrel with', theft: '⚖️ being robbed by', wed: '❤️ marrying', birth: '🍼 the birth of', loss: '🕯️ losing', song: '🎵 writing a song', blessed: '✨ a blessing from the sky', comet: '☄️ the comet', heartbreak: '💔 heartbreak over', calling: '🧭 a new calling', scandal: '😳 a scandal', ill: '🤒 being ill', well: '💪 getting well', move: '🧳 moving to a new nation' };
+function memHtml(c) { const m = (c.mem || []).slice().reverse(); if (!m.length) return ''; return '<h3>Remembers</h3>' + m.map(e => { const o = e.w ? BN.byId(e.w) : null; return '<div class="mem ' + (e.v < 0 ? 'neg' : 'pos') + '">' + (MEMN[e.k] || e.k) + (o ? ' ' + esc(o.name) : '') + ' <small>' + when(e.t) + '</small></div>'; }).join(''); }
+function songLine(sg, extra) { if (!sg) return ''; const by = BN.byId(sg.by); return '<div class="song"><button class="play" data-song="' + sg.id + '" title="Play">▶</button><span><b>' + esc(sg.name) + '</b>' + (sg.hit ? ' <span class="tag allied">hit</span>' : '') + (sg.anthem ? ' <span class="tag">anthem</span>' : '') + '<br><small class="muted">by ' + esc(sg.bn) + (by && !by.alive ? ' (remembered)' : '') + ' · ' + sg.m + ' · ' + (sg.kn || 0) + ' sing it' + (sg.ns && sg.ns.length > 1 ? ' · ' + sg.ns.length + ' nations' : '') + (extra || '') + '</small><br><i class="muted">♪ ' + esc(sg.ly) + '</i></span></div>'; }
+function songsOf(c) { const ids = (c.songs || []).filter(id => BN.song(id)); if (!ids.length) return ''; return '<h3>Songs ' + esc(c.name) + ' sings</h3>' + ids.map(id => songLine(BN.song(id), id === ids[0] ? ' · favourite' : '')).join(''); }
+function renderSongs() { const p = $('#p-songs'), all = Object.values(BN.songs() || {}); const top = all.slice().sort((a, b) => (b.kn || 0) - (a.kn || 0) || b.t - a.t).slice(0, 25), recent = all.slice().sort((a, b) => b.t - a.t).slice(0, 8);
+  p.innerHTML = '<div class="mq"><b>Songs of the valley</b><span class="muted">Musicians and music lovers compose songs from what they live through. Songs spread person to person, at festivals and with caravans, and outlive their composers. Tap ▶ to hear one (synthesised from the song itself).</span></div><div class="acts"><button id="sndBtn2" class="btn ghost sm">' + (Snd.on ? '🔊 Ambient music on' : '🔇 Ambient music off') + '</button></div><h3>Most sung</h3>' + (top.map(sg => songLine(sg)).join('') || '<div class="empty">No songs yet.</div>') + '<h3>Newest</h3>' + recent.map(sg => songLine(sg, ' · ' + when(sg.t))).join('');
+  bindPlay(p); $('#sndBtn2').onclick = () => { toggleSound(); renderSongs(); }; }
+function bindPlay(root) { root.querySelectorAll('.play[data-song]').forEach(b => b.onclick = e => { e.stopPropagation(); const sg = BN.song(+b.dataset.song); if (sg) { Snd.play(sg, 0.8); toast('♪ ' + sg.name + ' by ' + sg.bn); } }); }
+function actBtns(c) { const W = (o, l) => "<button class='btn ghost sm' data-wish='" + JSON.stringify(o) + "'>" + l + '</button>'; let h = W({ k: 'gift', id: c.id }, '🎁 Gift') + W({ k: 'bless', id: c.id }, '✨ Bless') + (BN.ageOf(c) >= 8 ? W({ k: 'muse', id: c.id }, '🎵 Inspire a song') : '') + '<button class="btn ghost sm" id="followBtn2">🎥 Follow-cam</button>'; if (BN.ageOf(c) < 1 && !c.named) h += '<button class="btn ghost sm" data-name="' + c.id + '">✏️ Name this baby</button>'; return h; }
+function skyHtml() { const W = (o, l) => "<button class='btn ghost sm' data-wish='" + JSON.stringify(o) + "'>" + l + '</button>'; return '<h3>Powers of the sky</h3><div class="acts">' + ['clear', 'rain', 'storm', 'snow', 'heat', 'fog'].map(w => W({ k: 'weather', w }, BN.WX[w].i + ' ' + BN.WX[w].n)).join('') + W({ k: 'stranger' }, '🧳 Send a stranger') + '</div><p class="muted" style="font-size:12px">In your sandbox a wish happens at once. In the shared live world it goes through GitHub (only the owner\'s wishes are honoured) and lands with the next tick.</p>'; }
+function bindActs(root) { root.querySelectorAll('[data-wish]').forEach(b => b.onclick = e => { e.stopPropagation(); doWish(JSON.parse(b.dataset.wish)); });
+  root.querySelectorAll('[data-name]').forEach(b => b.onclick = () => { const nm = prompt('A name for this baby (2-14 letters):'); if (nm) doWish({ k: 'name', id: +b.dataset.name, name: nm }); });
+  const f2 = root.querySelector('#followBtn2'); if (f2) f2.onclick = () => { follow = true; if (r3) r3.followIn(); else if (cam.z < cam.fit * 1.8) cam.z = cam.fit * 2.4; toast('🎥 Following. Drag the map to stop.'); }; }
+function doWish(w) {
+  if (mode === 'sandbox') { const r = BN.intervene(S, w); toast(r.ok ? '✨ ' + r.text : 'That wish cannot be granted: ' + r.error); dirtyPanels = true; renderPanels(); return r; }
+  const body = '\x60\x60\x60json\n' + JSON.stringify(w) + '\n\x60\x60\x60\nSent from the Bot Nation app. Only the repository owner\'s wishes are applied, at the next tick.';
+  const url = 'https://github.com/Pga180/bot-nation/issues/new?title=' + encodeURIComponent('[wish] ' + w.k) + '&body=' + encodeURIComponent(body);
+  $('#wishLink').href = url; $('#wishCmd').textContent = "node tick.js --publish --wish '" + JSON.stringify(w) + "'"; $('#wishBox').hidden = false; return { ok: true, queued: true, url };
+}
+const Snd = { ctx: null, on: !!prefs.sound, cur: null, until: 0,
+  ensure() { if (!this.ctx) { const AC = self.AudioContext || self.webkitAudioContext; if (!AC) return null; this.ctx = new AC(); this.out = this.ctx.createDynamicsCompressor(); this.vol = this.ctx.createGain(); this.vol.gain.value = 0.6; this.vol.connect(this.out); this.out.connect(this.ctx.destination); } if (this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; },
+  stop() { if (this.cur) { try { this.cur.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); } catch (e) {} this.cur = null; } this.until = 0; },
+  play(sg, vol, fest) {
+    const ctx = this.ensure(); if (!ctx || !sg) return 0; this.stop();
+    const g = ctx.createGain(); g.gain.value = vol || 0.6; g.connect(this.vol); this.cur = g;
+    const SC = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9]][sg.sc] || [0, 2, 4, 5, 7, 9, 11], L = SC.length;
+    const u = 60 / sg.bpm / 2, t0 = ctx.currentTime + 0.05, wave = { joy: 'triangle', work: 'square', sad: 'sine', hymn: 'sine', love: 'sine', calm: 'triangle' }[sg.m] || 'triangle';
+    const fq = d => 261.63 * Math.pow(2, (sg.k + SC[d % L] + 12 * Math.floor(d / L)) / 12);
+    let t = t0;
+    for (let i = 0; i < sg.n.length; i++) { const d = +sg.n[i], len = +sg.r[i] * u, o = ctx.createOscillator(), e = ctx.createGain(); o.type = wave; o.frequency.value = fq(d);
+      if (sg.m === 'love') { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 5; lg.gain.value = 4; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + len + 0.1); }
+      const pk = wave === 'square' ? 0.08 : 0.22, at = sg.m === 'sad' || sg.m === 'hymn' ? 0.08 : 0.015; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(pk, t + at); e.gain.exponentialRampToValueAtTime(0.001, t + len * 0.95 + 0.05);
+      o.connect(e); e.connect(g); o.start(t); o.stop(t + len + 0.1);
+      if (i % 4 === 0) { const b = ctx.createOscillator(), be = ctx.createGain(); b.type = 'sine'; b.frequency.value = fq(i % 8 ? 4 : 0) / 2; be.gain.setValueAtTime(0.0001, t); be.gain.linearRampToValueAtTime(0.12, t + 0.03); be.gain.exponentialRampToValueAtTime(0.001, t + u * 3.5); b.connect(be); be.connect(g); b.start(t); b.stop(t + u * 4); }
+      if (fest || sg.m === 'joy' || sg.m === 'work') { const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, 2205, 44100), ch = buf.getChannelData(0); for (let k = 0; k < ch.length; k++) ch[k] = (Math.random() * 2 - 1) * (1 - k / ch.length); n.buffer = buf; const ng = ctx.createGain(); ng.gain.value = i % 2 ? 0.04 : 0.09; n.connect(ng); ng.connect(g); n.start(t); }
+      t += len; }
+    this.until = performance.now() + (t - ctx.currentTime) * 1000; return t - t0;
+  } };
+function toggleSound() { Snd.on = !Snd.on; prefs.sound = Snd.on; savePrefs(); if (Snd.on) Snd.ensure(); else Snd.stop(); $('#sndBtn').textContent = Snd.on ? '🔊' : '🔇'; toast(Snd.on ? '🔊 Ambient music on: zoom in near musicians or a festival to hear them.' : '🔇 Sound off'); }
+let ambAt = 0;
+function ambient(now) {
+  if (!Snd.on || !S || now - ambAt < 1000 || performance.now() < Snd.until + 3500) return; ambAt = now;
+  const close = view3d && r3 ? r3.cam.dist < 30 : cam.z * T >= 24; if (!close) return;
+  const r = cv.getBoundingClientRect(); let best = null, bd = 1e9;
+  for (const c of BN.alive()) { const a = c.act; if (c.in || !a || !a.song || !((a.k === 'hobby' && a.h === 'music') || (a.k === 'work' && a.job === 'musician') || a.k === 'fest')) continue;
+    const p = view3d && r3 ? r3.project(c.id) : [r.width / 2 + ((c.x + 0.5) * T - cam.x) * cam.z, r.height / 2 + ((c.y + 0.5) * T - cam.y) * cam.z]; if (!p || p[0] < 0 || p[1] < 0 || p[0] > r.width || p[1] > r.height) continue;
+    const d = Math.hypot(p[0] - r.width / 2, p[1] - r.height / 2); if (d < bd) { bd = d; best = c; } }
+  if (best) { const sg = BN.song(best.act.song); if (sg) Snd.play(sg, 0.35, best.act.k === 'fest'); }
+}
+const NKEY = 'botnation.alerts.v1'; let alertFeed = [], unread = 0; const seenA = new Set(JSON.parse(localStorage.getItem(NKEY) || '[]'));
+function noteAlert(e, quietNow) {
+  const k = e.t + ':' + e.text.slice(0, 40); if (alertFeed.some(x => x.k === k)) return; alertFeed.unshift({ k, e }); if (alertFeed.length > 80) alertFeed.pop();
+  if (tab !== 'alerts') { unread++; badge(); } else dirtyPanels = true;
+  if (!quietNow && prefs.notify && !seenA.has(k)) { seenA.add(k); localStorage.setItem(NKEY, JSON.stringify([...seenA].slice(-200))); notify(icon(e.type) + ' Bot Nation', e.text, k); }
+}
+function badge() { const b = document.querySelector('#tabs button[data-tab="alerts"]'); if (b) b.textContent = unread ? '🔔 ' + Math.min(99, unread) : '🔔 Alerts'; }
+function notify(title, body, tag) { try { if (!('Notification' in self) || Notification.permission !== 'granted') return; const o = { body, tag, icon: 'icon-192.png', badge: 'icon-192.png' };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, o)); else new Notification(title, o); } catch (err) {} }
+function renderAlerts() {
+  unread = 0; badge(); const p = $('#p-alerts'); const live = mode === 'live';
+  const h = BN.alerts(S, { now: Date.now(), anchor: base && live ? { t: base.t, real: base.real } : { t: S.t, real: Date.now() }, noStale: !live, since: 0 });
+  const perm = 'Notification' in self ? Notification.permission : 'unsupported', on = prefs.notify && perm === 'granted';
+  const evs = alertFeed.map(x => x.e); for (const e of S.events.slice().reverse()) if (e.tag && !evs.includes(e)) evs.push(e);
+  p.innerHTML = '<div class="mq"><b>Alerts</b><span class="muted">What is going wrong, and the notable moments: song hits, prodigies, new nations, elections, leaders passing, rare events, rivalries and records.</span></div>'
+    + '<div class="acts"><button id="notifBtn" class="btn ' + (on ? 'ghost' : '') + ' sm">' + (on ? '🔕 Turn off notifications' : '🔔 Notify me on this device') + '</button></div>'
+    + (perm === 'denied' ? '<p class="muted">Notifications are blocked for this site in your browser settings.</p>' : '') + '<p class="muted" style="font-size:12px">Notifications arrive while the app is open or in the background. For alerts when it is closed, run alerts.js on a schedule.</p>'
+    + '<h3>Health</h3>' + (h.wrong.length ? h.wrong.map(w => '<div class="law bad"><span>⚠️ ' + esc(w.text) + '</span></div>').join('') : '<p>✅ All good: the world is healthy.</p>')
+    + '<h3>Notable moments</h3><ol class="chron">' + (evs.slice(0, 60).map(e => chronItem(e, false).outerHTML).join('') || '<div class="empty">Nothing notable yet.</div>') + '</ol>';
+  $('#notifBtn').onclick = async () => { if (on) { prefs.notify = false; savePrefs(); return renderAlerts(); } if (!('Notification' in self)) return toast('This browser has no notifications.'); const r = await Notification.requestPermission(); prefs.notify = r === 'granted'; savePrefs(); if (prefs.notify) notify('🔔 Bot Nation', 'Notifications are on: song hits, prodigies, elections and trouble.', 'hello'); renderAlerts(); };
 }
 
 /* ---------- misc UI ---------- */
@@ -616,6 +707,8 @@ $('#modeBtn').onclick = () => { if (mode === 'live') { startSandbox(); } else { 
 $('#newBtn').onclick = () => { if (confirm('Start a brand new private world? Your current sandbox will be replaced.')) startSandbox(true); };
 $('#infoBtn').onclick = () => { const ai = (S && S.ai) || {}; $('#aboutMind').textContent = ai.mode === 'model' ? `Right now the citizens' decisions and words come from an AI model (${ai.model}); the world rules still decide what actually happens.` : 'Right now the citizens follow scripted habits shaped by their traits. When the AI model is switched on, their plans and words will come from it.'; $('#about').hidden = false; };
 $('#aboutClose').onclick = () => $('#about').hidden = true;
+$('#sndBtn').onclick = toggleSound; $('#sndBtn').textContent = Snd.on ? '🔊' : '🔇'; $('#wishClose').onclick = () => $('#wishBox').hidden = true;
+document.addEventListener('pointerdown', () => { if (Snd.on) Snd.ensure(); }, { once: true });
 $('#ovBtn').onclick = () => $('#overlay').hidden = true;
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveSandbox(); else if (mode === 'live') lastPoll = 0; });
 window.addEventListener('resize', resize);
@@ -629,5 +722,5 @@ setView((q.get('view') || prefs.view) !== '2d');
 if (q.get('mode') === 'sandbox' || (prefs.mode === 'sandbox' && q.get('mode') !== 'live')) startSandbox(q.get('new') === '1'); else startLive();
 if (q.get('speed')) { speed = +q.get('speed'); setModeUI(); }
 requestAnimationFrame(frame);
-self.BNApp = { get S() { return S; }, select, setTab, get r3() { return r3; }, get view3d() { return view3d; }, setView, step: n => step(n), get mode() { return mode; }, bubbles: () => bubbles.length, cam };
+self.BNApp = { snd: Snd, playSong: id => Snd.play(BN.song(id)), wish: w => doWish(w), get alerts() { return alertFeed; }, get S() { return S; }, select, setTab, get r3() { return r3; }, get view3d() { return view3d; }, setView, step: n => step(n), get mode() { return mode; }, bubbles: () => bubbles.length, cam };
 })();

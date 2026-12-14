@@ -99,3 +99,21 @@ Knobs (environment variables): `XAI_MODEL` (default `grok-4.20-0309-non-reasonin
 - `node tune.js 60 1,2,3` simulates 60 years on several seeds and prints the census.
 - `src/r3d.js` is the three.js view (pure view code: it never changes the world).
 - Tests: `test/det-test.js` (browser and Node give identical worlds, including a migrated copy of the live world with AI intents), `test/tick-test.js` (a mocked AI round on a copy of the live world, checking the new plan fields are validated), `test/r3d-test.js` (3D view at night, work hours and evening on desktop and both Fold screens, tap-to-select, the ticker and clock, and the `preview-v4-*.png` screenshots, using WebGL in headless Chrome), `test/ui-test.js` and `test/journal-ui-test.js` (sandbox runs and journals).
+
+## v5: music, realism, wishes and alerts
+
+The live world was migrated in place: same seed, same people, same year. Everyone kept their RNG state, and each nation got an anthem.
+
+- **Music:** there is a new *musician* job and a *music* goal. Citizens compose named songs out of what they live through: births, losses, storms, comets, festivals. Songs spread from person to person, at festivals and with caravans, and move between nations. A song becomes a hit when 45% of the valley sings it, and it is remembered after its composer dies. Open the **Songs** tab and tap ▶ to hear a song. Each one is synthesised with WebAudio from its own notes, key, scale, tempo and rhythm. The 🔊 button turns on ambient music near on-screen musicians or festivals. Sound is off by default and works on Android Chrome.
+- **Realism:** there are seasons and weather (clear, cloud, rain, storm, fog, heat, snow). Storms send outdoor workers inside, heat spoils food, and drought, bumper harvests and floods change the crops. Citizens catch illnesses, some of them contagious, and rest at home until they recover. Rare work accidents happen. Famine leads to food aid from caravans. Citizens have moods, memories and grudges (and forgiveness). They change careers when a calling arrives, migrate between nations, and grow slower as they age.
+- **Fluid:** citizens glide smoothly with idle sway and a personal offset within their tile. The camera eases smoothly, and there is a follow-cam.
+- **Unpredictable:** seeded rare events include comets, discoveries, scandals, love triangles, winter fever, strangers arriving from beyond the hills, and prodigy births.
+- **Interactive:** tap a citizen to see their thoughts, mood, memories and the songs they sing. From there you can Gift, Bless, Inspire a song, Follow-cam, or Name a newborn. The Nations panel adds Festival and Weather wishes. In Sandbox these apply right away. In the live world a wish is an owner-only GitHub issue titled `[wish] {json}`, which `.github/workflows/wish.yml` applies at the next publish so every browser re-syncs deterministically. You can also apply one from the CLI with `node tick.js --publish --wish '{"k":"weather","w":"rain"}'`.
+- **Alerts:** the **Alerts** tab shows world health and a feed of notable moments. You can opt in to browser notifications, which also work from the installed PWA.
+
+  ```
+  node alerts.js --since 2026-12-13T00:00:00Z --seen ~/.bn-alerts-seen.json
+  ```
+
+  This prints `{checkedAt, world, wrong: [...], interesting: [...]}`. *wrong* covers a stale tick (by default, none for 6 hours), a stuck clock, a bad state, extinction, a population collapse, famine, or AI errors. *interesting* covers song hits, prodigies, strangers, comets, record population, new nations, leaders dying, and so on. The `--seen` file keeps items from repeating. It reads the public `state` branch, so it needs no token. Use `--file world.json` to check a local copy.
+- **Tests:** `node test/v5-test.js` (engine, migration, wishes, alerts), plus det-test, tick-test, r3d-test (which writes preview-v5-*.png) and ui-test.

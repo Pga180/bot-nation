@@ -1,4 +1,4 @@
-const { chromium } = require('/workspace/campus-app/test/node_modules/playwright-core');
+const { chromium } = require(process.env.PW_CORE || '/workspace/bn-testdeps/node_modules/playwright-core');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errs = [];

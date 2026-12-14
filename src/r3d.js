@@ -280,7 +280,7 @@ function create(canvas, BN) {
   }
   ensureCap(90);
   const ring = new T3.Mesh(new T3.RingGeometry(0.3, 0.38, 24), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; scene.add(ring);
-  const yawOf = {}, spots = {};
+  const yawOf = {}, yawCur = {}, spots = {};
   function placeCitizens(info, now) {
     let k = 0, kc = 0, kp = 0; const al = BN.alive(); ensureCap(al.length);
     for (const k0 in spots) delete spots[k0];
@@ -292,7 +292,8 @@ function create(canvas, BN) {
       if (o && (o.x !== c.x || o.y !== c.y)) yawOf[c.id] = Math.atan2(o.x - c.x, o.y - c.y);
       const lying = a && a.k === 'sleep' && !c.path.length && !moving, sitting = !moving && a && ((a.k === 'hobby' && /fire|story|fish|music|read|games/.test(a.h)) || (a.k === 'eat'));
       const working = !moving && a && a.k === 'work' && !c.path.length;
-      const yaw = yawOf[c.id] || 0, age = BN.ageOf(c), s = (age < 16 ? 0.62 + age / 16 * 0.2 : 1) * 1.35, gx = wx(px), gz = wz(py);
+      const ty0 = yawOf[c.id] || 0; let cy = yawCur[c.id]; if (cy === undefined) cy = ty0; let dy = ty0 - cy; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; cy += dy * 0.18; yawCur[c.id] = cy;
+      const yaw = cy, age = BN.ageOf(c), s = (age < 16 ? 0.62 + age / 16 * 0.2 : 1) * 1.35, gx = wx(px), gz = wz(py);
       const gy = Math.max(-0.1, hAt(px, py)) + (moving ? Math.abs(Math.sin(now / 110 + c.id)) * 0.06 : 0) + (a && a.k === 'fest' && !moving ? Math.abs(Math.sin(now / 160 + c.id)) * 0.08 : 0) - (sitting ? 0.06 * s : 0) - (lying ? 0.14 * s : 0);
       const tilt = lying ? Math.PI / 2 : working ? Math.sin(now / 180 + c.id) * 0.25 : 0;
       Q.setFromEuler(E.set(tilt, yaw, 0)); Sc.set(s, sitting ? s * 0.82 : s, s);
@@ -333,15 +334,35 @@ function create(canvas, BN) {
     const fl = 0.85 + Math.sin(now / 70) * 0.15; fireMat.color.setRGB(1, 0.45 * fl + 0.1, 0.1);
   }
 
+  /* ---------- weather and sky events (view only) ---------- */
+  const PN = 1400, pPos = new Float32Array(PN * 3), pGeo = new T3.BufferGeometry(); for (let i = 0; i < PN; i++) { pPos[i * 3] = (Math.random() - 0.5) * 60; pPos[i * 3 + 1] = Math.random() * 14; pPos[i * 3 + 2] = (Math.random() - 0.5) * 40; }
+  pGeo.setAttribute('position', new T3.BufferAttribute(pPos, 3)); const pMat = new T3.PointsMaterial({ color: 0xaecbff, size: 0.09, transparent: true, opacity: 0.7, depthWrite: false }); const precip = new T3.Points(pGeo, pMat); precip.frustumCulled = false; scene.add(precip);
+  const comet = new T3.Group(); { const head = new T3.Mesh(new T3.SphereGeometry(1.4, 12, 8), new T3.MeshBasicMaterial({ color: 0xf2fbff, fog: false })); comet.add(head); for (let i = 1; i < 14; i++) { const t = new T3.Mesh(new T3.SphereGeometry(1.3 - i * 0.08, 8, 6), new T3.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.5 - i * 0.034, fog: false, depthWrite: false })); t.position.set(i * 2.2, i * 0.5, 0); comet.add(t); } }
+  comet.position.set(-50, 70, -90); comet.visible = false; scene.add(comet);
+  let flash = 0;
+  function weatherFx(now) {
+    const k = (S.wx && S.wx.k) || 'clear', wet = k === 'rain' || k === 'storm', snow = k === 'snow';
+    precip.visible = wet || snow; fogK = k === 'fog' ? 0.35 : wet ? 0.8 : 1;
+    if (precip.visible) { pMat.color.set(snow ? 0xffffff : 0xaecbff); pMat.size = snow ? 0.16 : 0.08; const fall = snow ? 0.03 : k === 'storm' ? 0.5 : 0.32, a = pGeo.attributes.position.array;
+      for (let i = 0; i < PN; i++) { a[i * 3 + 1] -= fall; if (snow) a[i * 3] += Math.sin(now / 900 + i) * 0.01; if (a[i * 3 + 1] < 0) a[i * 3 + 1] += 14; } pGeo.attributes.position.needsUpdate = true; precip.position.set(eye.tx, 0, eye.tz); }
+    if (k === 'storm' && Math.random() < 0.004) flash = 1; flash *= 0.85;
+    comet.visible = !!(S.fx && S.fx.comet > S.t) && nightK > 0.3; if (comet.visible) comet.position.set(eye.tx - 40, 60, eye.tz - 80);
+    return { dim: wet ? (k === 'storm' ? 0.55 : 0.75) : k === 'fog' || k === 'cloud' ? 0.85 : 1, flash, heat: k === 'heat' };
+  }
   /* ---------- camera and controls ---------- */
   const cam = { tx: 0, tz: 0, yaw: 0.55, pitch: 0.95, dist: 60, vw: 1, vh: 1 };
-  function fit() { const asp = cam.vw / cam.vh; cam.tx = 0; cam.tz = 1; cam.yaw = 0.55; cam.pitch = 0.95; cam.dist = Math.max(38, (asp < 1 ? 62 / asp : 58 / Math.min(asp, 1.6) * 1.1)); cam.dist = Math.min(cam.dist, 110); }
+  let fogK = 1;
+  function fit() { eye.snap = !eye.t; const asp = cam.vw / cam.vh; cam.tx = 0; cam.tz = 1; cam.yaw = 0.55; cam.pitch = 0.95; cam.dist = Math.max(38, (asp < 1 ? 62 / asp : 58 / Math.min(asp, 1.6) * 1.1)); cam.dist = Math.min(cam.dist, 110); }
+  // smooth camera: 'cam' is where the user wants to be; 'eye' glides toward it every frame
+  const eye = { tx: 0, tz: 0, yaw: 0.55, pitch: 0.95, dist: 60, t: 0 };
   function applyCam() {
     cam.pitch = Math.max(0.32, Math.min(1.45, cam.pitch)); cam.dist = Math.max(4, Math.min(120, cam.dist));
     cam.tx = Math.max(-W / 2, Math.min(W / 2, cam.tx)); cam.tz = Math.max(-H / 2, Math.min(H / 2, cam.tz));
-    const ty = 0.3, cp = Math.cos(cam.pitch);
-    camera.position.set(cam.tx + cam.dist * cp * Math.sin(cam.yaw), ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw));
-    camera.lookAt(cam.tx, ty, cam.tz); camera.far = cam.dist * 3 + 80; fog.near = cam.dist * 0.9 + 10; fog.far = cam.dist * 2.4 + 60; camera.updateProjectionMatrix();
+    const now = performance.now(), dt = eye.t ? Math.min(0.1, (now - eye.t) / 1000) : 1; eye.t = now; const k = eye.snap ? 1 : 1 - Math.exp(-dt * 7); eye.snap = false;
+    for (const f of ['tx', 'tz', 'yaw', 'pitch', 'dist']) eye[f] += (cam[f] - eye[f]) * k;
+    const ty = 0.3, cp = Math.cos(eye.pitch);
+    camera.position.set(eye.tx + eye.dist * cp * Math.sin(eye.yaw), ty + eye.dist * Math.sin(eye.pitch), eye.tz + eye.dist * cp * Math.cos(eye.yaw));
+    camera.lookAt(eye.tx, ty, eye.tz); camera.far = eye.dist * 3 + 80; fog.near = eye.dist * 0.9 * fogK + 6; fog.far = eye.dist * 2.4 * fogK + 30; camera.updateProjectionMatrix();
   }
   function pan(dx, dy) { const k = 2 * cam.dist * Math.tan(camera.fov * Math.PI / 360) / cam.vh, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     cam.tx -= (c * dx) * k; cam.tz -= (-s * dx) * k; cam.tx -= (s * dy) * k / Math.max(0.5, Math.sin(cam.pitch)); cam.tz -= (c * dy) * k / Math.max(0.5, Math.sin(cam.pitch)); }
@@ -376,6 +397,7 @@ function create(canvas, BN) {
     if (state !== S) { S = state; sync(true); } else if (frames % 10 === 0) sync(false);
     frames++;
     lighting(now, info.fixedTime !== undefined && info.fixedTime !== null ? info.fixedTime : info.dayFrac);
+    { const w = weatherFx(now); sun.intensity *= w.dim; hemi.intensity = hemi.intensity * (0.6 + 0.4 * w.dim) + w.flash * 2.5; if (w.dim < 1) { C.copy(scene.background).lerp(C2.set('#7d8796'), (1 - w.dim) * 1.2); scene.background = C.clone(); fog.color.copy(C); } if (w.heat) sun.color.set(0xffd9a0); }
     if (info.follow) { const c = BN.byId(info.sel); if (c && c.alive) { const [px, py] = info.pos(c); focusTile(px, py, 0.08); } }
     applyCam();
     placeCitizens(info, now); placeCarts(info); placeSmoke(now); placeArcDots(now);
@@ -392,7 +414,7 @@ function create(canvas, BN) {
   function projectTile(x, y, up) { proj.set(wx(x), hAt(x, y) + (up || 0), wz(y)).project(camera); if (proj.z > 1) return null; return [(proj.x + 1) / 2 * cam.vw, (1 - proj.y) / 2 * cam.vh]; }
   function pick(sx, sy) { let best = 0, bd = 26; for (const id in spots) { const c = BN.byId(+id); if (!c || !c.alive) continue; const p = project(+id); if (!p) continue; const s2 = projectTile(c.x, c.y, 0.25); const d = Math.min(Math.hypot(p[0] - sx, p[1] - sy), s2 ? Math.hypot(s2[0] - sx, s2[1] - sy) : 99); if (d < bd) { bd = d; best = +id; } } return best; }
   return { render, resize, project, projectTile, pick, fit, cam, zoom: k => { cam.dist *= k; }, rotate: a => { cam.yaw += a; }, tilt: a => { cam.pitch += a; },
-    focus: (x, y, d) => { focusTile(x, y, 1); if (d) cam.dist = d; }, gestures: { down, move, up, wheel, set onTap(f) { onTap = f; } }, isNight: () => nightK > 0.5, dayFrac: () => dayFrac,
+    focus: (x, y, d) => { focusTile(x, y, 1); if (d) cam.dist = d; }, followIn: () => { cam.dist = Math.min(cam.dist, 13); cam.pitch = Math.min(cam.pitch, 0.7); }, snap: () => { eye.snap = true; }, weather: () => ({ precip: precip.visible, comet: comet.visible, fog: fogK }), gestures: { down, move, up, wheel, set onTap(f) { onTap = f; } }, isNight: () => nightK > 0.5, dayFrac: () => dayFrac,
     info: () => ({ shadows, dpr: renderer.getPixelRatio(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 }
 self.BN3D = { supported, create };

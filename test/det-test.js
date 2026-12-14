@@ -1,8 +1,8 @@
 // Determinism: browser build vs Node (fresh world, 2 sim years), and the migrated live copy with AI intents for 60 sim days.
-const { chromium } = require('/workspace/campus-app/test/node_modules/playwright-core');
+const { chromium } = require(process.env.PW_CORE || '/workspace/bn-testdeps/node_modules/playwright-core');
 const fs = require('fs'), path = require('path');
 const BN = require('../src/sim.js');
-const live = fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'live-copy-v4.json')) ? 'live-copy-v4.json' : 'live-copy.json'), 'utf8');
+const live = fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'live-copy-v5.json')) ? 'live-copy-v5.json' : 'live-copy.json'), 'utf8');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await (await b.newContext()).newPage();
@@ -20,7 +20,7 @@ const live = fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirn
   const lN = run(BN, live);
   ok(lB === lN, 'migrated live copy + AI intents, 60 sim days: browser == Node | ' + JSON.stringify(BN.summary(JSON.parse(lN))).slice(0, 200));
   const raw = JSON.parse(live), a = JSON.parse(live), b2 = JSON.parse(live); BN.use(a); BN.use(b2);
-  ok(JSON.stringify(a) === JSON.stringify(b2) && a.v === 3 && a.r === raw.r && BN.yearOf(a.t) === BN.yearOf(raw.t * 0 + a.t) && a.cits.filter(c => c.alive).length === raw.cits.filter(c => c.alive).length, 'migration is pure (v3, RNG state untouched, same people)');
-  const y0 = Math.floor(raw.t / 240) + 1; ok(BN.yearOf(a.t) === y0, `migration keeps the year (${y0})`);
+  ok(JSON.stringify(a) === JSON.stringify(b2) && a.v === 4 && a.r === raw.r && BN.yearOf(a.t) === BN.yearOf(raw.t * 0 + a.t) && a.cits.filter(c => c.alive).length === raw.cits.filter(c => c.alive).length, 'migration is pure (v4, RNG state untouched, same people)');
+  const y0 = Math.floor(raw.t / BN.YEAR) + 1; ok(BN.yearOf(a.t) === y0, `migration keeps the year (${y0})`);
   await b.close(); console.log(fails.length ? 'FAIL' : 'PASS'); process.exit(fails.length ? 1 : 0);
 })();

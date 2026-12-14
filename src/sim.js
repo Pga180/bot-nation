@@ -124,7 +124,7 @@ function simil(a, b) { let s = 0; for (const k of TR) s += Math.abs(a.tr[k] - b.
 function hhOf(c) { return c.hh ? S.hh[c.hh] : null; }
 function natOf(c) { const n = c.nat ? S.nats[c.nat] : null; return n && n.alive ? n : null; }
 function hasLaw(n, id) { return !!(n && n.laws.some(l => l.id === id)); }
-function ev(type, text, ids) { const e = { t: S.t, type, text, ids: ids || [] }; S.events.push(e); if (S.events.length > 400) S.events.splice(0, S.events.length - 400); if (HK.ev) HK.ev(e); }
+function ev(type, text, ids, tag) { const e = { t: S.t, type, text, ids: ids || [] }; if (tag) e.tag = tag; S.events.push(e); if (S.events.length > 500) S.events.splice(0, S.events.length - 500); if (HK.ev) HK.ev(e); }
 function invTot(c) { return c.inv.f + c.inv.w + c.inv.s; }
 function centerOf(c) { const n = natOf(c); return n ? n.cap : S.camp; }
 function emo(c, k) { c.emo = { k, t: S.t }; }
@@ -146,14 +146,14 @@ function mixCol(a, b) { const A = hexToRgb(a), B = hexToRgb(b); return '#' + A.m
 function newCit(o) {
   const c = { id: S.nid++, name: o.name, col: o.col, tr: o.tr, n: { e: r2(70 + R() * 30), f: r2(65 + R() * 35), s: r2(60 + R() * 40) }, born: o.born, gen: o.gen, p: o.p || [],
     partner: 0, hh: 0, nat: o.nat || 0, x: o.x, y: o.y, path: [], act: null, in: 0, inv: { f: 0, w: 0, s: 0 }, rel: {}, kids: [], said: [], alive: true, died: 0, cause: '', hungry: 0, talks: 0, ai: null,
-    job: '', wt: -1, jr: [], sk: { f: 0, w: 0, s: 0, b: 0 }, edu: 0, mentor: 0, tok: 0 };
+    job: '', wt: -1, jr: [], sk: { f: 0, w: 0, s: 0, b: 0 }, edu: 0, mentor: 0, tok: 0, mood: 60, mem: [], ill: 0, songs: [], mus: o.mus !== undefined ? o.mus : r3(R() * 0.8), call: '', prod: '' };
   S.cits.push(c); byId[c.id] = c; touch(); return c;
 }
 function create(seed, realAt) {
   seed = seed >>> 0;
   const { ter, res } = genTerrain(seed);
-  S = { v: 3, bonds: {}, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1, carts: [], cid: 1, arch: [], tv: 0,
-    camp: { x: W >> 1, y: H >> 1, store: { f: 220, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0, inventions: 0, gifts: 0, lessons: 0, festivals: 0, quarrels: 0, trades: 0, caravans: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
+  S = { v: 4, songs: {}, sid: 1, wx: { k: 'clear', d: 0 }, fx: {}, rec: { pop: 7 }, wishes: [], bonds: {}, seed, r: (seed ^ 0x5bd1e995) >>> 0, t: 0, realAt: realAt || 0, ter, res, cits: [], hh: {}, bld: {}, nats: {}, events: [], hist: [], nid: 1, bid: 1, hid: 1, natid: 1, carts: [], cid: 1, arch: [], tv: 0,
+    camp: { x: W >> 1, y: H >> 1, store: { f: 220, w: 0, s: 0 } }, stats: { births: 0, deaths: 0, households: 0, laws: 0, elections: 0, inventions: 0, gifts: 0, lessons: 0, festivals: 0, quarrels: 0, trades: 0, caravans: 0, songs: 0, hits: 0, illnesses: 0, accidents: 0, migrations: 0, strangers: 0, rare: 0, careers: 0, wishes: 0 }, ai: { mode: 'scripted', model: '', at: 0 }, mirror: [], memorial: [] };
   for (let i = 0; i < N; i++) S.res[i] = RES0[S.ter[i]];
   fishAdj = null; curSeed = -1; byId = {}; rebuild();
   S.t = Math.round(DAY * 0.25); // the founders arrive at dawn
@@ -189,6 +189,12 @@ function lineFor(a, b, ctx) {
   const n = natOf(a), L = [], af = aff(a, b);
   const push = (w, s) => { for (let i = 0; i < w; i++) L.push(s); };
   if (a.n.f < 35) push(3, pick(['My stomach is louder than the river.', 'Anyone have spare food?', 'I could eat a whole field.', 'Hungry days, ' + b.name + '.']));
+  if (a.ill) push(3, pick(['I feel terrible today.', 'This fever will not leave me.', 'Bed is the only place for me.']));
+  if (a.mood < 28) push(2, pick(['Some days are heavy, ' + b.name + '.', 'I cannot shake this gloom.', 'Nothing feels right lately.']));
+  if (a.mood > 82) push(1, pick(['What a life we have!', 'I feel I could dance all day.']));
+  { const wl = WXL[S.wx && S.wx.k]; if (wl) push(2, pick(wl)); if (S.fx && S.fx.drought > S.t) push(2, 'When will it rain again?'); if (S.fx && S.fx.comet > S.t) push(2, 'Did you see the comet last night?'); }
+  if (a.songs && a.songs.length && S.songs[a.songs[0]]) push(2, pick([`Have you heard "${S.songs[a.songs[0]].name}"?`, `I cannot get "${S.songs[a.songs[0]].name}" out of my head.`]));
+  if (grudge(a, b)) push(3, pick(['I still remember what you did.', 'Do not think I have forgotten.']));
   if (a.n.e < 30) push(2, pick(['I could sleep for a season.', 'My legs are done for today.']));
   if (a.partner === b.id) push(4, pick(['Our home feels warmer lately.', 'Let us gather together today.', 'I am glad we found each other.']));
   if (a.kids.length) { const k = byId[a.kids[a.kids.length - 1]]; if (k && k.alive) push(2, pick([`${k.name} keeps asking about the stars.`, `${k.name} grows so fast.`, `Have you seen ${k.name} run?`])); }
@@ -215,6 +221,7 @@ function replyFor(b, a) {
   if (af < -0.2) return pick(['If you say so.', 'Hmph.', 'Not now.', 'Leave me be.']);
   return pick(['Hmm, maybe.', 'Sure thing.', 'We will see.', 'True enough.']);
 }
+const WXL = { rain: ['What a downpour!', 'The fields will drink well.'], storm: ['Hear that thunder? Get inside!', 'This storm will flatten the beans.'], snow: ['Snow again. Keep the fire going.', 'Look, the hills are white.'], heat: ['This heat is unbearable.', 'Water, I need water.'], fog: ['I can barely see the river.'], clear: ['Not a cloud in the sky.'] };
 function say(c, text, to) { c.said.push({ t: S.t, text, to: to ? to.id : 0 }); if (c.said.length > 3) c.said.shift(); if (HK.say) HK.say(c.id, text, to ? to.id : 0); }
 
 /* ---------- laws ---------- */
@@ -295,9 +302,22 @@ function migrate() {
     }
     for (const m of S.memorial || []) { /* years are already years */ }
   }
+  if (S.v < 4) {
+    // v5 engine (state v4): weather, moods and memories, illness, songs and musicians, rare events. No random draws here.
+    S.v = 4; S.songs = S.songs || {}; S.sid = S.sid || 1; S.wx = S.wx || { k: 'clear', d: dayOf(S.t) }; S.fx = S.fx || {}; S.wishes = S.wishes || [];
+    S.rec = S.rec || { pop: Math.max(alive0().length, ...(S.hist || []).map(h => h.p)) };
+    for (const k of ['songs', 'hits', 'illnesses', 'accidents', 'migrations', 'strangers', 'rare', 'careers', 'wishes']) S.stats[k] = S.stats[k] || 0;
+    for (const c of S.cits) if (c.alive) { c.mood = r2(clamp(55 + (c.tr.gen + c.tr.coop - c.tr.agg) * 10, 20, 90)); c.mem = []; c.ill = 0; c.songs = []; c.mus = r3(hh01(c.id, S.seed) * 0.9); c.call = ''; c.prod = ''; }
+    const rng = mkRng(S.seed ^ 0x51ab7);
+    for (const id in S.nats) { const n = S.nats[id]; if (!n.alive) continue; const fl = n.leaders && n.leaders[0] ? n.leaders[0].id : n.leader; const fc = S.cits.find(c => c.id === fl) || S.cits.find(c => c.id === n.leader);
+      const sg = makeSong(rng, fc ? fc.id : 0, fc ? fc.name : 'the founders', n.id, 'hymn', 'Anthem of ' + n.short, n.founded); sg.anthem = 1;
+      for (const c of S.cits) if (c.alive && c.nat === n.id && rng() < 0.7) c.songs.push(sg.id); }
+  }
 }
-function compactDead(c) { for (const k of ['path', 'act', 'inv', 'ai', 'job', 'wt', 'tok', 'n', 'sk', 'task', 'emo', 'mentor', 'hungry', 'talks', 'in', 'legacy', 'edu']) delete c[k]; c.rel = {}; c.said = []; }
-function learn(c, k, d) { if (!c.sk) return; c.sk[k] = r4(Math.min(1, c.sk[k] + d * (1 - c.sk[k]))); }
+function alive0() { return S.cits.filter(c => c.alive); }
+const hh01 = (a, b) => ((Math.imul(a ^ Math.imul(b | 0, 0x9E3779B1), 2654435761) >>> 0) % 10007) / 10007;
+function compactDead(c) { for (const k of ['mood', 'mem', 'ill', 'songs', 'call', 'mus', 'path', 'act', 'inv', 'ai', 'job', 'wt', 'tok', 'n', 'sk', 'task', 'emo', 'mentor', 'hungry', 'talks', 'in', 'legacy', 'edu']) delete c[k]; c.rel = {}; c.said = []; }
+function learn(c, k, d) { if (!c.sk) return; if (c.prod === 'craft') d *= 2; c.sk[k] = r4(Math.min(1, c.sk[k] + d * (1 - c.sk[k]))); }
 function discover(n, id, by) {
   const T = TECH[id]; if (!T || n.tech[id]) return;
   let inv = by && by.alive && by.nat === n.id ? by : null;
@@ -333,8 +353,8 @@ function educate(n) {
 const FESTS = ['Harvest', 'Midsummer', 'Founders', 'Lantern', 'River', 'First Light'];
 function startFestival(n, why) {
   const ms = members(n); const guests = Object.keys(n.ties || {}).filter(k => n.ties[k] === 'allied' && S.nats[k] && S.nats[k].alive).map(Number);
-  n.fest = { until: S.t + 3 * DAY, guests, name: pick(FESTS) }; n.lastFest = S.t; n.store.f = r2(Math.max(0, n.store.f - ms.length * 3)); S.stats.festivals++;
-  ev('festival', `${n.short} began the ${n.fest.name} Festival${guests.length ? ' with guests from ' + guests.map(g => S.nats[g].short).join(' and ') : ''}${why ? ', ' + why : ''}: three nights of music by the bonfire.`, n.leader ? [n.leader] : []);
+  const fs0 = topSong(n); n.fest = { until: S.t + 3 * DAY, guests, name: pick(FESTS), song: fs0 ? fs0.id : 0 }; if (fs0) fs0.fest = (fs0.fest || 0) + 1; n.lastFest = S.t; n.store.f = r2(Math.max(0, n.store.f - ms.length * 3)); S.stats.festivals++;
+  ev('festival', `${n.short} began the ${n.fest.name} Festival${guests.length ? ' with guests from ' + guests.map(g => S.nats[g].short).join(' and ') : ''}${why ? ', ' + why : ''}: three nights of music by the bonfire${fs0 ? `, featuring "${fs0.name}"` : ''}.`, n.leader ? [n.leader] : []);
 }
 function festivalFor(c) {
   const n = natOf(c); if (n && n.fest && S.t < n.fest.until) return n;
@@ -369,7 +389,7 @@ function gift(a, b, rec) {
   let what = '';
   if (a.tok > 0) { a.tok--; what = pick(['a carved wooden bird', 'a little carved boat', 'a carved comb', 'a whistle they carved']); }
   else if (a.inv.f >= 2) { a.inv.f -= 2; b.inv.f += 2; what = 'some food'; } else if (a.inv.w >= 2) { a.inv.w -= 2; b.inv.w += 2; what = 'a bundle of wood'; } else if (a.inv.s >= 1) { a.inv.s -= 1; b.inv.s += 1; what = 'a polished stone'; } else what = pick(['a song', 'a woven bracelet', 'wildflowers', 'a honey cake']);
-  addAff(b, a, 0.08 * rec + 0.03); addAff(a, b, 0.03); S.stats.gifts++; emo(a, 'gift'); emo(b, 'gift');
+  addAff(b, a, 0.08 * rec + 0.03); addAff(a, b, 0.03); remember(b, 'gift', 8, a.id); S.stats.gifts++; emo(a, 'gift'); emo(b, 'gift');
   return what;
 }
 /* what happens when two people meet. q scales the chance of the bigger moments: 1 for a purposeful visit, lower for a chat in passing */
@@ -380,10 +400,10 @@ function interact(a, b, why, q) {
   const rec = hasLaw(na, 'records') || hasLaw(nb, 'records') ? 1.5 : 1;
   const market = na && natBld(na, 'market');
   if ((why === 'reconcile' && af < 0.3) || ((bond === 'rivals' || af < -0.15) && (a.tr.gen + a.tr.coop) / 2 > 0.5 && R() < 0.12 * q)) {
-    addAff(a, b, 0.22); addAff(b, a, 0.18); say(a, pick([`I'm sorry about before, ${b.name}.`, 'Can we put that behind us?', 'I was wrong. Friends again?']), b);
+    forgive(a, b); forgive(b, a); addAff(a, b, 0.22); addAff(b, a, 0.18); say(a, pick([`I'm sorry about before, ${b.name}.`, 'Can we put that behind us?', 'I was wrong. Friends again?']), b);
     emo(a, 'hug'); emo(b, 'hug'); ev('social', `${a.name} and ${b.name} made up after their quarrel.`, [a.id, b.id]);
-  } else if (why !== 'gift' && why !== 'walk' && af < 0.35 && Math.max(a.tr.agg, b.tr.agg) > 0.4 && R() < ((Math.max(a.tr.agg, b.tr.agg) - 0.3) * 0.22 + (af < 0 ? 0.06 : 0) + (bond === 'rivals' ? 0.1 : 0)) * q) {
-    addAff(a, b, -0.2); addAff(b, a, -0.18); S.stats.quarrels++; emo(a, 'storm'); emo(b, 'storm');
+  } else if (why !== 'gift' && why !== 'walk' && af < 0.35 && Math.max(a.tr.agg, b.tr.agg) > 0.4 && R() < ((Math.max(a.tr.agg, b.tr.agg) - 0.3) * 0.22 + (af < 0 ? 0.06 : 0) + (bond === 'rivals' ? 0.1 : 0)) * q * (a.mood < 30 ? 1.5 : 1)) {
+    addAff(a, b, -0.2); addAff(b, a, -0.18); remember(a, 'quarrel', -8, b.id); remember(b, 'quarrel', -8, a.id); S.stats.quarrels++; emo(a, 'storm'); emo(b, 'storm');
     const n = na || nb; const topic = why === 'games' ? 'the rules of the game' : pick(['the harvest', 'who works hardest', 'the forest', 'the river', n && n.laws.length ? `"${LAWS[pick(n.laws).id].name}"` : 'the old days', n && n.leader ? 'the leader' : 'the camp']);
     say(a, pick(['That is not fair!', 'You never listen.', 'I am done talking.']), b);
     if (R() < 0.5) ev('social', `${a.name} and ${b.name} argued about ${topic}.`, [a.id, b.id]);
@@ -411,6 +431,7 @@ function chat(a, b, why, q, ctx) {
   if (na && nb && na === nb) d += 0.02;
   if (na && nb && na !== nb) { const rl = na.rel[nb.id] || 0; d += rl < -0.25 ? -0.05 : rl > 0.35 ? 0.02 : 0; if (hasLaw(na, 'borders')) d -= 0.03; }
   if (a.ai && a.ai.talk === b.id) d += 0.03;
+  if (grudge(a, b)) d -= 0.03;
   d *= q >= 1 ? 1 : 0.35;
   addAff(a, b, d); addAff(b, a, d * 0.9);
   a.talks++; b.talks++;
@@ -438,7 +459,7 @@ function tryPair(a, b) {
   for (const c of [a, b]) { const old = hhOf(c); if (old) { old.members = old.members.filter(m => m !== c.id); } }
   S.hh[hh.id] = hh; a.hh = b.hh = hh.id; a.partner = b.id; b.partner = a.id; S.stats.households++;
   if (!b.nat && a.nat) setNat(b, a.nat); else if (!a.nat && b.nat) setNat(a, b.nat);
-  emo(a, 'heart'); emo(b, 'heart'); ev('marriage', `${a.name} and ${b.name} married and founded the ${hh.name}.`, [a.id, b.id]);
+  remember(a, 'wed', 14, b.id); remember(b, 'wed', 14, a.id); emo(a, 'heart'); emo(b, 'heart'); ev('marriage', `${a.name} and ${b.name} married and founded the ${hh.name}.`, [a.id, b.id]);
 }
 
 
@@ -463,7 +484,7 @@ function finishBld(b) {
 }
 
 /* ---------- the daily round ---------- */
-const JOBS = ['farmer', 'fisher', 'woodcutter', 'mason', 'builder', 'smith', 'miller', 'teacher', 'scholar', 'keeper', 'trader', 'leader'];
+const JOBS = ['farmer', 'fisher', 'woodcutter', 'mason', 'builder', 'smith', 'miller', 'teacher', 'scholar', 'keeper', 'trader', 'leader', 'musician'];
 const HOBBIES = ['fish', 'story', 'music', 'garden', 'carve', 'read', 'games', 'walk', 'pray', 'teach', 'fire'];
 const tk = h => Math.ceil(h * TPH);
 const ticksUntil = h => { const w = tk(h) % DAY, m = S.t % DAY; return ((w - m + DAY) % DAY) || DAY; };
@@ -540,7 +561,7 @@ function tryEat(c, age) {
   if (c.n.f < 20 && age >= 16 && c.tr.agg > 0.55 && !hasLaw(n, 'nosteal') && R() < c.tr.agg * 0.2) {
     const v = nearby(c, 6, o => o.inv.f >= 1)[0];
     if (v) { const take = Math.min(2, v.inv.f); v.inv.f = r2(v.inv.f - take); c.inv.f = r2(c.inv.f + take); addAff(v, c, -0.35); addAff(c, v, -0.05); emo(v, 'storm');
-      ev('crime', `${c.name} took food from ${v.name}.`, [c.id, v.id]); bondCheck(c, v); say(v, pick(['Hey! That was mine!', 'Thief!', 'Give that back!']), c); return here(c, { k: 'eat', d: 2, src: 'inv' }); }
+      remember(v, 'theft', -12, c.id); ev('crime', `${c.name} took food from ${v.name}.`, [c.id, v.id]); bondCheck(c, v); say(v, pick(['Hey! That was mine!', 'Thief!', 'Give that back!']), c); return here(c, { k: 'eat', d: 2, src: 'inv' }); }
   }
   return false;
 }
@@ -564,6 +585,8 @@ function plan(c, age) {
     return;
   }
   if (h >= 17.5 && h < 20.5 && c.n.f < 85 && meal(c, 4) && tryEat(c, age)) return;
+  if (c.ill && S.t < c.ill.until) { const hb = homeB(c) || (c.p.length ? homeB(byId[c.p[0]] || c) : null); emo(c, 'ill');
+    if (hb) return go(c, idx(hb.x, hb.y), { k: 'sleep', d: 2 * TPH, inb: hb.id, sick: 1 }); const p = centerOf(c); return go(c, near(p.x, p.y, 1), { k: 'idle', d: 6, sick: 1 }) || here(c, { k: 'idle', d: 6 }); }
   if (age < 5) return toddler(c, h, s);
   if (age < 16) return childDay(c, h, s, age, n);
   return adultDay(c, h, s, age, n);
@@ -592,7 +615,7 @@ function adultDay(c, h, s, age, n) {
   if (c.jd !== day) { c.jd = day; chooseJob(c, age, n); }
   const end = age >= 65 ? 12 : 17;
   if (h >= 12 && h < 13) return lunch(c, age);
-  if ((h >= 8 && h < 12) || (h >= 13 && h < end)) { if (work(c, age, n, h < 12 ? 12 : end)) return; }
+  if ((h >= 8 && h < 12) || (h >= 13 && h < end)) { if (S.wx.k === 'storm' && OUT[c.job] && R() < 0.6) { const hb = homeB(c) || natB(n, 'hall'); if (hb && go(c, idx(hb.x, hb.y), { k: 'idle', d: 6, inb: hb.id })) return; } if (work(c, age, n, h < 12 ? 12 : end)) return; }
   if (h >= end || h >= 17) return evening(c, h, s, age, n);
   // early morning: chores near home
   const hb = homeB(c), p = hb || centerOf(c);
@@ -636,6 +659,7 @@ function chooseJob(c, age, n) {
   if (g === 'invent' && n) return set('scholar');
   if (g === 'trade' && natB(n, 'market')) return set('trader');
   if (g === 'teach' && natB(n, 'school')) return set('teacher');
+  if (g === 'music' && musicianOk(n, c)) return set('musician');
   if (hh && hh.store.f < (season() >= 2 ? 25 : 12) * m) return set(foodJob(c));
   if (hh && !hh.home) {
     if (!hh.plan && hh.store.w >= BTYPES.home.w) { const cc = centerOf(c); const b = planBld('home', 'hh:' + hh.id, cc.x, cc.y); if (b) { hh.plan = b.id; hh.store.w = r2(hh.store.w - b.need.w); b.have.w = b.need.w; } }
@@ -644,6 +668,9 @@ function chooseJob(c, age, n) {
   }
   if (g === 'build' && n) { const pr = n.bld.map(i => S.bld[i]).find(b => b && !b.done && !b.gone); if (pr) { c.bid = pr.id; return set('builder'); } }
   if (SPEC.some(x => x[0] === c.job) && workplace(c.job, n) && R() < 0.92) return true;
+  if (c.job === 'musician' && musicianOk(n, c, true) && R() < 0.9) return true;
+  if (c.call && R() < 0.75 && callOk(c, n)) return set(GPRED[c.call] && c.call === 'farmer' ? foodJob(c) : c.call);
+  if (musicianOk(n, c) && c.mus > 0.55 + R() * 0.4 && R() < 0.35) return set('musician');
   if (n) {
     for (const [j, type, slots, fit] of SPEC) { if (!natB(n, type)) continue; if ((n.jc[j] || 0) < slots(ms) && fit(c) > 0.55 + R() * 0.3) return set(j); }
     let pr = null; for (const i of n.bld) { const b = S.bld[i]; if (b && !b.done && !b.gone) { pr = b; break; } }
@@ -696,6 +723,8 @@ function work(c, age, n, end) {
   const d = Math.max(1, ticksUntil(end));
   if (n && n.leader === c.id && hourOf(S.t) < 12) { const hall = natB(n, 'hall'); if (hall && go(c, idx(hall.x, hall.y), { k: 'work', job: 'leader', d, inb: hall.id })) return true; }
   if (c.job === 'builder') { const b = S.bld[c.bid]; if (b && !b.done && !b.gone) return buildWork(c, b, end); c.job = ''; c.jd = -1; chooseJob(c, age, n); if (c.job === 'builder') { const b2 = S.bld[c.bid]; if (b2 && !b2.done && !b2.gone) return buildWork(c, b2, end); c.job = 'woodcutter'; } }
+  if (c.job === 'musician') { if (invTot(c) >= 2) return deposit(c); const hall = natB(n, 'hall'); const wet = S.wx.k === 'storm' || S.wx.k === 'rain';
+    if (wet && hall) return go(c, idx(hall.x, hall.y), { k: 'work', job: 'musician', d, inb: hall.id, song: pickSong(c) }); const p = n ? n.cap : S.camp; return go(c, near(p.x, p.y, 2), { k: 'work', job: 'musician', d, song: pickSong(c) }); }
   if (invTot(c) >= carry(c) - 1) return deposit(c);
   if (GPRED[c.job]) { if (gather(c, c.job, end)) return true; const alt = c.job === 'farmer' ? 'fisher' : c.job === 'fisher' ? 'farmer' : 'woodcutter'; return gather(c, alt, end); }
   const b = workplace(c.job, n);
@@ -757,6 +786,9 @@ function chooseHobby(c, age, n) {
   w.games = 0.1 + t.agg * 0.35 + t.amb * 0.2; w.walk = p && p.alive && !p.in ? 0.5 + t.coop * 0.2 : 0.06;
   w.pray = natB(n, 'shrine') ? 0.08 + jit(c, 3) * 0.5 + (el ? 0.2 : 0) : 0;
   w.teach = age >= 25 && (c.sk.f + c.sk.w + c.sk.s + c.sk.b) > 1.6 ? 0.12 + t.coop * 0.2 + (el ? 0.15 : 0) : 0;
+  if (S.wx.k === 'rain' || S.wx.k === 'storm' || S.wx.k === 'snow') { w.fish *= 0.2; w.walk *= 0.25; w.garden *= 0.3; w.story += 0.2; }
+  if (c.mood < 35) { w.music += 0.25; w.pray += 0.2; w.walk += 0.15; } w.music += c.mus * 0.3 + (c.prod === 'music' ? 0.6 : 0);
+  if (c.ai && c.ai.until >= S.t && c.ai.goal === 'music') w.music += 2;
   if (c.ai && c.ai.until >= S.t && c.ai.hobby && w[c.ai.hobby] !== undefined) w[c.ai.hobby] += 3;
   let tot = 0; for (const k of HOBBIES) tot += w[k] || 0; let r = R() * tot;
   for (const k of HOBBIES) { r -= w[k] || 0; if (r <= 0) return k; }
@@ -777,7 +809,7 @@ function hobby(c, age, n, bedIn) {
       if (o) return seek(c, o, 'teach', 1); break; }
   }
   // fire, music, story, games and fallbacks happen around the town fire
-  act.h = ['music', 'story', 'games', 'fire'].includes(h) ? h : 'fire';
+  act.h = ['music', 'story', 'games', 'fire'].includes(h) ? h : 'fire'; if (act.h === 'music') act.song = pickSong(c);
   return go(c, near(cap.x, cap.y, 2), act);
 }
 function startAct(c, a, age) {
@@ -792,7 +824,7 @@ function startAct(c, a, age) {
     case 'fetch': { const s = storeBySrc(a.src), b = S.bld[a.b]; if (s && b) { const k = Math.min(s[a.g], b.need[a.g] - b.have[a.g], carry(c) - invTot(c)); if (k > 0) { s[a.g] = r2(s[a.g] - k); c.inv[a.g] = r2(c.inv[a.g] + k); } } a.until = S.t; break; }
     case 'deliver': { const b = S.bld[a.b]; if (b && !b.done) { for (const g of ['w', 's']) { const k = Math.min(c.inv[g], b.need[g] - b.have[g]); if (k > 0) { b.have[g] = r2(b.have[g] + k); c.inv[g] = r2(c.inv[g] - k); } } } a.until = S.t; break; }
     case 'play': if (R() < 0.5) { const o = nearby(c, 2, o => ageOf(o) < 16 && !o.in)[0]; if (o) chat(c, o, '', 0.15, 'play'); } emo(c, 'play'); break;
-    case 'fest': emo(c, 'music'); c.n.s = Math.min(100, c.n.s + 5); break;
+    case 'fest': { emo(c, 'music'); c.n.s = Math.min(100, c.n.s + 5); const fn = S.nats[a.n]; a.song = fn && fn.fest && fn.fest.song ? fn.fest.song : pickSong(c); break; }
     case 'hobby': hobbyStart(c, a); break;
     case 'school': emo(c, 'book'); break;
     case 'work': if (a.job === 'trader') emo(c, 'coin'); break;
@@ -808,7 +840,7 @@ function actHour(c, a, age) {
   const n = natOf(c);
   if (a.k === 'work') return workHour(c, a, n);
   if (a.k === 'school') { c.n.s = Math.min(100, c.n.s + 2); if (R() < 0.1) { const o = nearby(c, 0, o => o.in === c.in && o !== c)[0]; if (o) { addAff(c, o, 0.01); addAff(o, c, 0.01); } } return; }
-  if (a.k === 'fest') { c.n.s = Math.min(100, c.n.s + 6); if (R() < 0.3) { const o = nearby(c, 2, o => !o.in && o.act && o.act.k === 'fest')[0]; if (o) chat(c, o, '', 0.3, 'music'); } emo(c, R() < 0.5 ? 'music' : 'party'); return; }
+  if (a.k === 'fest') { if (R() < 0.5) playMusic(c, a, 2, 0.03); c.n.s = Math.min(100, c.n.s + 6); if (R() < 0.3) { const o = nearby(c, 2, o => !o.in && o.act && o.act.k === 'fest')[0]; if (o) chat(c, o, '', 0.3, 'music'); } emo(c, R() < 0.5 ? 'music' : 'party'); return; }
   if (a.k !== 'hobby') return;
   const listeners = () => nearby(c, 2, o => !o.in && o.act && (o.act.k === 'hobby' || o.act.k === 'fest'));
   switch (a.h) {
@@ -820,12 +852,15 @@ function actHour(c, a, age) {
     case 'walk': c.n.s = Math.min(100, c.n.s + 5); if (a.who) { const p = byId[a.who]; if (p) addAff(c, p, 0.006); emo(c, 'heart'); } break;
     default: { c.n.s = Math.min(100, c.n.s + 5); const ls = listeners();
       for (const o of ls) { o.n.s = Math.min(100, o.n.s + 2); if (a.h === 'story' || a.h === 'music') addAff(o, c, 0.003); }
+      if (a.h === 'music') { playMusic(c, a, 2, 0.02); if (R() < 0.0008 * (0.3 + c.mus) * (c.prod === 'music' ? 2.5 : 1)) compose(c); }
       if (ls.length && R() < 0.25) chat(c, ls[0], a.h === 'games' ? 'games' : '', 0.2, a.h);
       emo(c, HEMO[a.h] || 'fire'); }
   }
 }
 function workHour(c, a, n) {
-  const tools = n && n.tools >= 0.05 ? 1.25 : 1, use = () => { if (tools > 1) n.tools = r2(n.tools - 0.05); };
+  const tools = (n && n.tools >= 0.05 ? 1.25 : 1) * workMul(c, a.job), use = () => { if (n && n.tools >= 0.05) n.tools = r2(n.tools - 0.05); };
+  if (OUT[a.job] && R() < 0.00006 && !c.ill) { accident(c, a.job); a.until = S.t; return; }
+  if (OUT[a.job] && S.wx.k === 'storm' && R() < 0.12) { a.until = S.t; }
   const ti = tileOf(c);
   switch (a.job) {
     case 'farmer': { if (S.ter[ti] !== FIELD || S.res[ti] < 0.5) { a.until = S.t; c.wt = -1; break; }
@@ -848,6 +883,7 @@ function workHour(c, a, n) {
     case 'keeper': if (n) { n.kday = dayOf(S.t); emo(c, 'coin'); } break;
     case 'trader': { emo(c, 'coin'); if (R() < 0.35) { const o = nearby(c, 3, o => !o.in && ageOf(o) >= 14 && o.act && o.act.k !== 'sleep')[0]; if (o) chat(c, o, 'trade', 0.5, 'work'); } break; }
     case 'leader': if (R() < 0.1) emo(c, 'book'); break;
+    case 'musician': { const ls = playMusic(c, a, 3, 0.025); if (ls >= 2 && R() < 0.3) c.inv.f = r2(c.inv.f + 0.3); if (R() < 0.0012 * (0.4 + c.mus) * (c.prod === 'music' ? 2.5 : 1)) compose(c); emo(c, 'music'); break; }
   }
   if (GPRED[a.job] && invTot(c) >= carry(c) - 1) a.until = S.t;
   if (a.until > S.t && R() < 0.04) { const o = nearby(c, 2, o => !o.in && o.act && o.act.k === 'work')[0]; if (o) chat(c, o, '', 0.2, 'work'); }
@@ -883,7 +919,11 @@ function die(c, cause) {
   S.stats.deaths++; touch();
   const p = byId[c.partner]; if (p) { p.partner = 0; }
   const hh = hhOf(c); if (hh) { hh.members = hh.members.filter(m => m !== c.id); hh.kids = hh.kids.filter(m => m !== c.id); }
-  ev('death', `${c.name} ${cause} at ${age}.`, [c.id]);
+  const wasL = n && n.leader === c.id;
+  ev('death', wasL ? `${c.name}, leader of ${n.short}, ${cause} at ${age}.` : `${c.name} ${cause} at ${age}.`, [c.id], wasL ? 'leader' : '');
+  for (const id of [c.partner, ...c.p, ...c.kids]) { const o = byId[id]; if (o && o.alive) remember(o, 'loss', -20, c.id); }
+  { let best = null; for (const id in S.songs) { const sg = S.songs[id]; if (sg.by === c.id && (sg.kn || 0) > 1 && (!best || sg.kn > best.kn)) best = sg; }
+    if (best) ev('song', `${c.name} is gone, but "${best.name}" is still sung by ${best.kn} people.`, [c.id], 'remembered'); }
   if (n && n.leader === c.id) { n.leader = 0; n.nextElection = S.t + DAY; }
   const last = c.jr && c.jr.length ? c.jr[c.jr.length - 1].text : '';
   if (last) for (const kid of c.kids) { const k = byId[kid]; if (k && k.alive) k.legacy = { from: c.name, text: last.slice(0, 200) }; }
@@ -903,13 +943,15 @@ function births() {
     if (R() < p) {
       const tr = {}; for (const k of TR) { const w = R(); tr[k] = r3(clamp(a.tr[k] * w + b.tr[k] * (1 - w) + (R() + R() + R() - 1.5) * 0.12, 0.02, 0.98)); }
       const at = hb || a;
-      const k = newCit({ name: newName(), col: mixCol(a.col, b.col), tr, born: S.t, gen: Math.max(a.gen, b.gen) + 1, p: [a.id, b.id], nat: a.nat || b.nat, x: at.x, y: at.y });
+      const k = newCit({ name: newName(), col: mixCol(a.col, b.col), tr, born: S.t, gen: Math.max(a.gen, b.gen) + 1, p: [a.id, b.id], nat: a.nat || b.nat, x: at.x, y: at.y, mus: r3(clamp(((a.mus || 0) + (b.mus || 0)) / 2 + (R() - 0.5) * 0.4, 0, 1)) });
+      const prod = R() < 0.05 ? pick(['music', 'craft', 'mind', 'heart']) : ''; if (prod) { k.prod = prod; if (prod === 'music') k.mus = 0.97; if (prod === 'mind') k.tr.cur = 0.95; if (prod === 'heart') { k.tr.gen = 0.92; k.tr.coop = 0.9; } }
+      remember(a, 'birth', 15, k.id); remember(b, 'birth', 15, k.id);
       k.hh = hh.id; hh.kids.push(k.id); a.kids.push(k.id); b.kids.push(k.id); k.n.f = 90; k.n.e = 90; k.n.s = 90;
       if (hb) { k.in = hb.id; k.act = { k: 'sleep', d: 2 * TPH, inb: hb.id, until: S.t + 2 * TPH, s0: S.t }; }
       k.rel[a.id] = 0.6; k.rel[b.id] = 0.6; addAff(a, k, 0.6); addAff(b, k, 0.6);
       for (const o of nearby(k, 6, o => o !== a && o !== b && o.nat === k.nat).slice(0, 24)) { const v = r3((simil(k, o) - 0.55) * 0.3 + (R() - 0.5) * 0.1); k.rel[o.id] = v; o.rel[k.id] = v; }
       S.stats.births++;
-      ev('birth', `The ${hh.name} grew: welcome, ${k.name}! (generation ${k.gen})`, [k.id, a.id, b.id]);
+      ev('birth', `The ${hh.name} grew: welcome, ${k.name}! (generation ${k.gen})${k.prod ? ` The midwife says ${k.name} is a prodigy: ${PRODN[k.prod]}.` : ''}`, [k.id, a.id, b.id], k.prod ? 'prodigy' : '');
     }
   }
 }
@@ -917,6 +959,7 @@ function births() {
 function lifeChecks(c, age) {
   if (c.p.length && age >= 16 && age - 1 / YDAYS < 16) ev('age', `${c.name} came of age.`, [c.id]);
   const med = hasTech(natOf(c), 'medicine') ? 8 : 0;
+  if (daily(c, age, med)) return;
   if (age > 52 + med) { const x = (age - 52 - med) / 28; const yearly = 0.03 + x * x * 0.75; if (age >= 88 + med || R() < yearly / YDAYS) return die(c, 'passed away peacefully'); }
   if (c.hungry > (med ? 120 : 72) && R() < 0.3) return die(c, 'did not survive a hard season');
 }
@@ -941,7 +984,7 @@ function foundNation(members, cap) {
   S.nats[n.id] = n;
   for (const c of members) { setNat(c, n.id); const hh = hhOf(c); if (hh) for (const k of hh.kids) { const kk = byId[k]; if (kk && kk.alive && ageOf(kk) < 16) setNat(kk, n.id); } }
   for (const id in S.nats) { if (+id !== n.id && S.nats[id].alive) { n.rel[id] = 0; S.nats[id].rel[n.id] = 0; } }
-  ev('nation', `${members.map(c => c.name).join(', ')} founded ${n.name}.`, members.map(c => c.id));
+  ev('nation', `${members.map(c => c.name).join(', ')} founded ${n.name}.`, members.map(c => c.id), 'nation');
   const b = planBld('hall', 'nat:' + n.id, cap.x, cap.y); if (b) n.bld.push(b.id);
   election(n);
   return n;
@@ -963,7 +1006,7 @@ function election(n) {
   n.nextElection = S.t + (hasLaw(n, 'terms') ? 3 : 5) * YEAR; S.stats.elections++;
   const res = cands.map(c => `${c.name} ${tally[c.id]}`).join(', ');
   n.votes.push({ t: S.t, kind: 'election', text: res }); if (n.votes.length > 12) n.votes.shift();
-  ev('election', `${n.short} voted: ${win.name} is ${prevL === win.id ? 're-elected' : 'the new'} leader (${res}).`, [win.id]);
+  ev('election', `${n.short} voted: ${win.name} is ${prevL === win.id ? 're-elected' : 'the new'} leader (${res}).`, [win.id], 'election');
   say(win, pick([`Thank you all. ${n.short} will thrive.`, 'I will not let you down.', 'Together we build.']), null);
 }
 function proposeLaw(n) {
@@ -1020,8 +1063,10 @@ function nationChecks() {
       }
     }
   }
+  for (const c of free) if (c.stranger && !c.nat && R() < 0.15) { const ns = Object.values(S.nats).filter(n => n.alive); if (ns.length) { let b0 = ns[0]; for (const n of ns) if (dist2(c, n.cap) < dist2(c, b0.cap)) b0 = n; setNat(c, b0.id); ev('nation', `${c.name} the stranger settled in ${b0.short}.`, [c.id]); } }
   rehouse();
   const day = dayOf(S.t);
+  { const pop = alive().length; if (pop > ((S.rec && S.rec.pop) || 0)) { S.rec = S.rec || {}; const old = S.rec.pop || 0; S.rec.pop = pop; if (pop >= 10 && Math.floor(pop / 10) > Math.floor(old / 10)) ev('misc', `A new record: ${pop} people now live in the valley.`, [], 'record'); } }
   for (const id in S.nats) {
     const n = S.nats[id]; if (!n.alive) continue;
     const ms = members(n);
@@ -1030,7 +1075,7 @@ function nationChecks() {
     if (!n.leader || !byId[n.leader] || !byId[n.leader].alive || byId[n.leader].nat !== n.id || S.t >= n.nextElection) election(n);
     const hall = natBld(n, 'hall');
     if (S.t - n.lastLaw > YEAR * 0.5 * (hall ? 1 : 1.5) * (hasTech(n, 'writing') ? 0.8 : 1) && R() < 0.05) proposeLaw(n);
-    research(n); educate(n);
+    research(n); educate(n); famineCheck(n, ms); migrateCheck(n, ms);
     if (n.fest && S.t >= n.fest.until) n.fest = null;
     if (!n.fest && S.t - n.lastFest >= YEAR * 0.75 && n.store.f >= ms.length * 3) {
       const Lf = byId[n.leader], asked = Lf && Lf.ai && Lf.ai.until >= S.t && Lf.ai.goal === 'festival';
@@ -1110,7 +1155,7 @@ function politics() {
     if (now !== was) {
       a.ties[b.id] = b.ties[a.id] = now; mark(a, b, now === 'allied' ? 'ally' : now === 'rivals' ? 'rival' : 'talk');
       if (now === 'allied') ev('diplomacy', `${a.short} and ${b.short} signed a pact of friendship.`, [a.leader, b.leader]);
-      else if (now === 'rivals') ev('diplomacy', `Rivalry grew between ${a.short} and ${b.short} over land and forests.`, [a.leader, b.leader]);
+      else if (now === 'rivals') ev('diplomacy', `Rivalry grew between ${a.short} and ${b.short} over land and forests.`, [a.leader, b.leader], 'rivalry');
       else ev('diplomacy', was === 'rivals' ? `${a.short} and ${b.short} held peace talks and calmed their rivalry.` : `The pact between ${a.short} and ${b.short} lapsed.`, [a.leader, b.leader]);
     }
     if (now !== 'rivals' && !hasLaw(a, 'borders') && !hasLaw(b, 'borders')) {
@@ -1132,6 +1177,7 @@ function caravans() {
     const d = dipOf(byId[a.leader], b), mk = hasLaw(a, 'market') || natBld(a, 'market');
     const pr = d === 'trade' ? 0.5 : (mk ? 0.06 : 0.025) * ((a.ties[b.id] === 'allied') ? 1.5 : 1);
     if (d === 'ally' || d === 'share' || d === 'rival') { if (R() < 0.3) send(a, b, 'envoy', null); continue; }
+    if (b.famine && !a.famine && a.store.f > members(a).length * 6 + 40 && R() < 0.4) { a.store.f = r2(a.store.f - 40); send(a, b, 'cart', { f: 40 }); ev('trade', `${a.short} sent a cart of food to hungry ${b.short}.`, [a.leader, b.leader]); continue; }
     if (R() > pr) continue;
     let g = '', best = 0; for (const x of ['f', 'w', 's']) { const sur = a.store[x] - (x === 'f' ? members(a).length * 6 : 40); if (sur >= 40 && sur > best) { best = sur; g = x; } }
     if (!g) continue;
@@ -1154,7 +1200,7 @@ function stepCarts() {
           const g = Object.keys(k.goods)[0], q = k.goods[g] || 0; b.store[g] = r2(b.store[g] + q);
           let h = '', best = -1; for (const x of ['f', 'w', 's']) { if (x === g) continue; const sur = b.store[x] - (x === 'f' ? members(b).length * 6 : 40); if (sur > best) { best = sur; h = x; } }
           const back = Math.max(0, Math.min(40, Math.floor(b.store[h] - (h === 'f' ? members(b).length * 4 : 20)))); b.store[h] = r2(b.store[h] - back);
-          k.goods = back ? { [h]: back } : {}; a.trades++; b.trades++; S.stats.trades++; S.stats.caravans++;
+          carrySong(a, b); k.goods = back ? { [h]: back } : {}; a.trades++; b.trades++; S.stats.trades++; S.stats.caravans++;
           a.rel[b.id] = b.rel[a.id] = r3(clamp((a.rel[b.id] || 0) + 0.01, -1, 1));
           if (R() < 0.2) ev('trade', `A caravan from ${a.short} brought ${q} ${GOODS[g]} to ${b.short}${back ? ` and loaded ${back} ${GOODS[h]} for home` : ''}.`, [a.leader, b.leader]);
         } else { const d = dipOf(byId[a.leader], b); a.rel[b.id] = b.rel[a.id] = r3(clamp((a.rel[b.id] || 0) + (d === 'rival' ? -0.02 : 0.02), -1, 1)); }
@@ -1171,10 +1217,11 @@ function stepCarts() {
 function regrow() {
   const s = season();
   const farm = Object.values(S.nats).some(n => n.alive && hasTech(n, 'farming'));
-  const fr = (s === 3 ? 0 : s === 2 ? 0.6 : 1.2) * (farm ? 1.4 : 1), fw = 0.15, fs = 0.03, ff = s === 3 ? 0.15 : 0.35;
+  weather(); const wk = S.wx.k, dr = S.fx.drought > S.t, bu = S.fx.bumper > S.t;
+  const fr = (s === 3 ? 0 : s === 2 ? 0.6 : 1.2) * (farm ? 1.4 : 1) * (wk === 'rain' ? 1.5 : wk === 'heat' ? 0.6 : wk === 'snow' ? 0 : 1) * (dr ? 0.25 : 1) * (bu ? 2 : 1), fw = 0.15, fs = 0.03, ff = s === 3 ? 0.15 : 0.35;
   for (let i = 0; i < N; i++) { const t = S.ter[i], cap = RESCAP[t]; if (S.res[i] >= cap) continue;
     S.res[i] = r2(Math.min(cap, S.res[i] + (t === FIELD ? fr : t === FOREST ? fw : t === STONE ? fs : t === WATER ? ff : 0))); }
-  const sp = s === 1 ? 0.992 : 0.996, day = dayOf(S.t);
+  const sp = (s === 1 ? 0.992 : 0.996) - (wk === 'heat' ? 0.004 : 0), day = dayOf(S.t);
   const spoil = (st, pot, keep) => { const loss = (1 - sp) * (pot ? 0.4 : 1) * (keep ? 0.5 : 1); st.f = r2(st.f * (1 - loss)); };
   for (const id in S.hh) { const h = S.hh[id], m = byId[h.members[0]] || byId[h.kids[0]]; spoil(h.store, m && hasTech(natOf(m), 'pottery')); const cap = 150 * (h.members.length + h.kids.length) + 100; if (h.store.f > cap) h.store.f = cap; }
   spoil(S.camp.store);
@@ -1197,6 +1244,7 @@ function prune() {
       const keep = new Set(ks.filter(k => !fam.has(k)).sort((a, b) => Math.abs(c.rel[b]) - Math.abs(c.rel[a]) || a - b).slice(0, 24));
       for (const k of ks) if (!fam.has(k) && !keep.has(k)) delete c.rel[k]; }
   }
+  pruneSongs();
   for (const k in S.bonds) { const [x, y] = k.split('-'); if (!byId[x] || !byId[x].alive || !byId[y] || !byId[y].alive) delete S.bonds[k]; }
   for (const id in S.hh) { const h = S.hh[id]; h.kids = h.kids.filter(k => byId[k] && byId[k].alive); if (!h.members.length && !h.kids.length) { if (h.plan && S.bld[h.plan] && !S.bld[h.plan].done) S.bld[h.plan].gone = true; delete S.hh[id]; } }
   for (const id in S.bld) { const b = S.bld[id]; if (b.gone && S.t - b.at > YEAR * 3) delete S.bld[id]; else if (!b.done && S.t - b.at > YEAR * 6 && b.type === 'home') delete S.bld[id]; }
@@ -1211,15 +1259,231 @@ function step() {
   if (m === 12) births();
   if (m === 18) nationChecks();
   if (m === 50) caravans();
+  if (m === 30) rare();
+  if (m === 40) songsDaily();
   if (S.t % (DAY * 7) === 30) { politics(); prune(); }
   if (S.t % SEASON === 0) snapshotHist();
   if (S.t % YEAR === 0) { const y = yearOf(S.t); if (y % 5 === 0) { const ns = Object.values(S.nats).filter(n => n.alive); ev('misc', `Year ${y}: ${alive().length} people${ns.length ? ' in ' + ns.length + ' nation' + (ns.length > 1 ? 's' : '') : ''}.`, []); } }
-  if (!alive().length && !S.extinct) { S.extinct = true; ev('death', 'The last citizen is gone. The land is quiet.', []); }
+  if (!alive().length && !S.extinct) { S.extinct = true; ev('death', 'The last citizen is gone. The land is quiet.', [], 'extinct'); }
+  if (S.extinct && alive().length) S.extinct = false;
 }
 function advance(state, n, hooks) { use(state); HK = hooks || {}; for (let i = 0; i < n; i++) step(); HK = {}; return state; }
+/* ---------- v5: memories and moods ---------- */
+function remember(c, k, v, w) { if (!c.mem) c.mem = []; c.mem.push({ t: S.t, k, v, w: w || 0 }); if (c.mem.length > 6) c.mem.shift(); }
+function forgive(a, b) { if (a.mem) a.mem = a.mem.filter(m => !(m.w === b.id && m.v < 0 && m.k !== 'loss')); }
+function grudge(a, b) { return !!(a.mem && a.mem.some(m => m.w === b.id && (m.k === 'quarrel' || m.k === 'theft') && S.t - m.t < 60 * DAY)); }
+const OUT = { farmer: 1, fisher: 1, woodcutter: 1, mason: 1, builder: 1 };
+function workMul(c, job) { const age = ageOf(c); return (0.85 + (c.mood || 50) / 400) * (age < 18 ? 0.75 : age > 60 ? 0.85 : 1) * (OUT[job] && S.wx.k === 'storm' ? 0.5 : OUT[job] && S.wx.k === 'heat' ? 0.85 : 1); }
+const PRODN = { music: 'music pours out of this one', craft: 'clever hands that learn any craft', mind: 'a mind full of questions', heart: 'a heart big enough for the whole valley' };
+const ILL = { cold: { n: 'a cold', d: [3, 5], sev: 1 }, fever: { n: 'a fever', d: [4, 8], sev: 1 }, flu: { n: 'the grey flu', d: [6, 12], sev: 2 }, injury: { n: 'an injury', d: [3, 8], sev: 1 } };
+function sicken(c, k) { const I = ILL[k], med = hasTech(natOf(c), 'medicine'); c.ill = { k, sev: I.sev, until: S.t + Math.round((I.d[0] + R() * (I.d[1] - I.d[0])) * DAY * (med ? 0.7 : 1)) }; S.stats.illnesses++; remember(c, 'ill', -8); emo(c, 'ill'); }
+function accident(c, job) { sicken(c, 'injury'); S.stats.accidents++; const part = pick(['ankle', 'wrist', 'back', 'knee']), where = { farmer: 'in the fields', fisher: 'on the slippery bank', woodcutter: 'in the forest', mason: 'at the quarry', builder: 'on the building site' }[job] || 'at work';
+  ev('health', c.name + ' hurt their ' + part + ' ' + where + ' and is resting at home.', [c.id]); for (const o of nearby(c, 3, o => o.act && o.act.k === 'work')) { addAff(o, c, 0.03); addAff(c, o, 0.05); } }
+/* once a sim day per citizen: illness, mood, aging, calling. Returns true if the citizen died. */
+function daily(c, age, med) {
+  if (c.ill) { if (S.t >= c.ill.until) { if (R() < 0.3) ev('health', c.name + ' recovered from ' + ILL[c.ill.k].n + '.', [c.id]); remember(c, 'well', 5); c.ill = 0; }
+    else if (c.ill.sev >= 2 && age > 58 && R() < (med ? 0.004 : 0.012)) { die(c, 'passed away after a long illness'); return true; } }
+  else { const s = season(); let p = 0.0009 * (s === 3 ? 2.2 : s === 2 ? 1.3 : 1) * (c.n.f < 30 ? 2 : 1) * (age > 65 ? 1.7 : age < 5 ? 1.4 : 1);
+    p += Math.min(3, nearby(c, 1, o => o.ill && o.ill.k !== 'injury').length) * 0.004; if (R() < p) { const r = R(); sicken(c, r < 0.6 ? 'cold' : r < 0.9 ? 'fever' : 'flu'); if (c.ill.sev >= 2 || R() < 0.12) ev('health', c.name + ' came down with ' + ILL[c.ill.k].n + '.', [c.id]); } }
+  // mood: needs, weather, company, memories, personality
+  let m = 50 + (c.n.f - 50) * 0.25 + (c.n.s - 50) * 0.2 + (c.n.e - 50) * 0.1 + (c.tr.gen + c.tr.coop - c.tr.agg) * 6 + (WXM[S.wx.k] || 0);
+  for (const e of c.mem || []) { const k = 1 - (S.t - e.t) / (30 * DAY); if (k > 0) m += e.v * k; }
+  if (c.ill) m -= 12; const p0 = byId[c.partner]; if (p0 && p0.alive) m += 5; const n = natOf(c); if (n && n.famine) m -= 10; if (festivalFor(c)) m += 8; if (S.fx.comet > S.t) m += c.tr.cur > 0.5 ? 6 : c.tr.agg > 0.6 ? -4 : 2;
+  c.mood = r2(clamp((c.mood || 50) * 0.6 + m * 0.4, 0, 100));
+  if (c.mood < 22 && R() < 0.2) emo(c, 'sad');
+  // aging: skills fade slowly after 55, wisdom grows
+  if (age > 55 && c.sk) { const f = 1 - 0.00006 * (age - 55) / 10; for (const k in c.sk) c.sk[k] = r4(c.sk[k] * f); c.edu = r4(Math.min(1, c.edu + 0.00004)); }
+  // once a year: a change of calling
+  if (age >= 20 && age < 60 && dayOf(S.t) % YDAYS === c.id % YDAYS && R() < 0.3) {
+    const fit = { farmer: c.sk.f + 0.1, woodcutter: c.sk.w, mason: c.sk.s - 0.05, musician: c.mus * 0.9 + c.tr.gen * 0.1, scholar: c.tr.cur * 0.5 + c.edu * 0.6, teacher: c.edu * 0.7 + c.tr.coop * 0.3, smith: c.sk.s * 0.6 + c.tr.amb * 0.3, trader: c.tr.amb * 0.5 + c.tr.coop * 0.3 };
+    let best = '', bv = -9; for (const k in fit) { const v = fit[k] + R() * 0.25; if (v > bv) { bv = v; best = k; } }
+    const old = c.call || c.job; if (best && best !== old && (c.mood < 50 || R() < 0.4) && callOk(c, n, best)) { c.call = best; S.stats.careers++; remember(c, 'calling', 6); if (R() < 0.6) ev('career', c.name + (old ? ' gave up being a ' + old + ' to become a ' + best : ' decided to become a ' + best) + '.', [c.id]); }
+  }
+  return false;
+}
+const WXM = { clear: 4, cloud: 0, rain: -2, storm: -8, snow: -3, heat: -5, fog: -1 };
+function musicianOk(n, c, keep) { if (!n) return false; const ms = members(n).length; return ms >= 8 && n.store.f > ms * 3 && ((n.jc && n.jc.musician) || 0) - (keep && c.job === 'musician' ? 1 : 0) < 1 + ((ms / 15) | 0); }
+function callOk(c, n, j) { j = j || c.call; if (!j) return false; if (GPRED[j]) return true; if (j === 'musician') return musicianOk(n, c, true); return !!workplace(j, n); }
+/* ---------- v5: songs ---------- */
+const SW1 = ['River', 'Harvest', 'Lantern', 'Stone', 'Morning', 'Ember', 'Willow', 'Starlight', 'Rain', 'Hearth', 'Meadow', 'Moon', 'Wind', 'Honey', 'Winter', 'Golden', 'Hill', 'Swallow'];
+const SW2 = { joy: ['Dance', 'Reel', 'Jig'], calm: ['Air', 'Lullaby', 'Waltz'], sad: ['Lament', 'Ballad'], work: ['Work Song', 'Chant'], love: ['Serenade', 'Song'], hymn: ['Hymn', 'Psalm'] };
+const MOODS = ['joy', 'calm', 'sad', 'work', 'love', 'hymn'];
+function makeSong(rnd, by, byName, nat, mood, name, t, ly) {
+  const pk = a => a[Math.floor(rnd() * a.length)];
+  const sc = mood === 'sad' ? 1 : mood === 'joy' || mood === 'work' ? (rnd() < 0.5 ? 2 : 0) : rnd() < 0.3 ? 1 : 0;
+  let d = pk([0, 2, 4]), n = '', r = '';
+  for (let i = 0; i < 16; i++) { if (i >= 8 && i < 12) { n += n[i - 8]; r += r[i - 8]; continue; } if (i === 15) d = 0; else d = clamp(d + pk([-2, -1, -1, 1, 1, 2, 0, 3, -3]), 0, 9); n += d; r += pk(mood === 'sad' || mood === 'hymn' ? ['2', '2', '3', '1'] : ['1', '1', '2', '1', '2']); }
+  const bpm = mood === 'joy' ? 120 + Math.floor(rnd() * 30) : mood === 'work' ? 100 + Math.floor(rnd() * 20) : mood === 'sad' || mood === 'hymn' ? 66 + Math.floor(rnd() * 16) : 80 + Math.floor(rnd() * 20);
+  const w = pk(SW1).toLowerCase();
+  const LY = { joy: 'Dance by the ' + w + ', the harvest is home', calm: 'Sleep now, little one, the ' + w + ' is still', sad: 'The ' + w + ' remembers what we lost', work: 'Swing and sing, the ' + w + ' will give', love: 'Your hand in mine beneath the ' + w, hymn: 'Keep us, ' + w + ', through the dark' };
+  const s = { id: S.sid++, name, by, bn: byName, nat, t, m: mood, k: Math.floor(rnd() * 12), bpm, sc, n, r, ly: ly || LY[mood], kn: 0, pk: 0, hit: 0, ns: nat ? [nat] : [] };
+  S.songs[s.id] = s; return s;
+}
+function compose(c, forced) {
+  const n = natOf(c), recent = (c.mem || []).filter(e => S.t - e.t < 40 * DAY).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0], fn = festivalFor(c);
+  let mood = pick(MOODS), name = '';
+  const who = recent && recent.w && byId[recent.w] ? byId[recent.w].name : '';
+  if (recent && recent.k === 'loss' && who) { mood = 'sad'; name = 'Lament for ' + who; }
+  else if (recent && recent.k === 'birth' && who) { mood = 'calm'; name = 'Lullaby for ' + who; }
+  else if (recent && recent.k === 'wed' && who) { mood = 'love'; name = pick(['Song for ', 'Serenade for ', 'Ballad of ']) + who; }
+  else if (fn && fn.fest) { mood = 'joy'; name = 'The ' + fn.fest.name + ' Dance'; }
+  else if (S.fx.drought > S.t) { mood = 'hymn'; name = 'Prayer for Rain'; }
+  else if (S.fx.comet > S.t) { mood = pick(['hymn', 'calm']); name = "The Comet's Tail"; }
+  else if (S.wx.k === 'storm') { mood = 'sad'; name = 'After the Storm'; }
+  else if (c.stranger && R() < 0.5) { mood = 'calm'; name = 'Song of the Far Hills'; }
+  else name = 'The ' + pick(SW1) + ' ' + pick(SW2[mood]);
+  if (Object.values(S.songs).some(x => x.name === name)) name = name + ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(4, Object.values(S.songs).filter(x => x.name.startsWith(name)).length - 1)];
+  const sg = makeSong(R, c.id, c.name, c.nat, mood, name, S.t);
+  learnSong(c, sg.id, true); S.stats.songs++; remember(c, 'song', 6);
+  ev('song', c.name + ' composed "' + name + '"' + (forced ? ', inspired by a gift from the sky' : '') + '.', [c.id]); say(c, '\u266a ' + sg.ly + ' \u266a', null); emo(c, 'music');
+  return sg;
+}
+function learnSong(o, id, fav) { if (!o.songs) o.songs = []; const i = o.songs.indexOf(id); if (i >= 0) { if (fav && i) { o.songs.splice(i, 1); o.songs.unshift(id); } return false; } if (fav) o.songs.unshift(id); else o.songs.splice(Math.min(1, o.songs.length), 0, id); if (o.songs.length > 4) o.songs.pop(); return true; }
+function pickSong(c) { const ok = (c.songs || []).filter(id => S.songs[id]); if (ok.length) return R() < 0.6 ? ok[0] : pick(ok); const t = topSong(natOf(c)); if (t) { if (R() < 0.1) learnSong(c, t.id); return t.id; } return 0; }
+function topSong(n) { let best = null; for (const id in S.songs) { const sg = S.songs[id]; if (n && !(sg.ns || []).includes(n.id)) continue; if (!best || (sg.kn || 0) > (best.kn || 0)) best = sg; } return best; }
+function playMusic(c, a, r, p) {
+  const sg = S.songs[a.song]; const ls = nearby(c, r, o => !o.in && o.act && o.act.k !== 'sleep');
+  for (const o of ls) { o.n.s = Math.min(100, o.n.s + 1.5); o.mood = Math.min(100, (o.mood || 50) + 0.3); if (sg && R() < p * (0.5 + (o.mus || 0))) learnSong(o, sg.id); }
+  if (sg && R() < 0.04) say(c, '\u266a ' + sg.ly + ' \u266a', null);
+  return ls.length;
+}
+function carrySong(a, b) { if (R() > 0.5) return; const sg = topSong(a); if (!sg || (sg.ns || []).includes(b.id)) return; const ms = members(b); if (!ms.length) return; for (let i = 0; i < 3; i++) learnSong(pick(ms), sg.id); ev('song', 'A caravan from ' + a.short + ' carried "' + sg.name + '" to ' + b.short + '.', [], 'spread'); }
+function songsDaily() {
+  const al = alive(), cnt = {}, nn = {};
+  for (const c of al) for (const id of c.songs || []) { cnt[id] = (cnt[id] || 0) + 1; if (c.nat) (nn[id] = nn[id] || {})[c.nat] = 1; }
+  const need = Math.max(12, Math.ceil(al.length * 0.45));
+  for (const id in S.songs) { const sg = S.songs[id]; sg.kn = cnt[id] || 0; sg.pk = Math.max(sg.pk || 0, sg.kn);
+    const ns = Object.keys(nn[id] || {}).map(Number); for (const x of ns) if (!sg.ns.includes(x)) { sg.ns.push(x); const to = S.nats[x], fr = S.nats[sg.nat]; if (to && fr && sg.ns.length === 2) ev('song', '"' + sg.name + '" spread from ' + fr.short + ' to ' + to.short + '.', [], 'spread'); }
+    if (!sg.hit && !sg.anthem && sg.kn >= need) { sg.hit = S.t; S.stats.hits++; const by = byId[sg.by]; ev('song', '\u266a "' + sg.name + '" by ' + sg.bn + ' is the song everyone is humming' + (by && !by.alive ? ', long after its composer passed' : '') + '.', [sg.by], 'hit'); } }
+}
+function pruneSongs() {
+  for (const id in S.songs) { const sg = S.songs[id]; if (!sg.kn && !sg.hit && !sg.anthem && S.t - sg.t > YEAR / 2) delete S.songs[id]; }
+  const ids = Object.keys(S.songs); if (ids.length > 150) { const drop = ids.map(id => S.songs[id]).filter(x => !x.hit && !x.anthem).sort((a, b) => a.kn - b.kn || a.t - b.t).slice(0, ids.length - 150); for (const x of drop) delete S.songs[x.id]; }
+  for (const c of alive()) if (c.songs) c.songs = c.songs.filter(id => S.songs[id]);
+}
+/* ---------- v5: weather ---------- */
+const WX = { clear: { n: 'Clear skies', i: '\u2600\ufe0f' }, cloud: { n: 'Cloudy', i: '\u2601\ufe0f' }, rain: { n: 'Rain', i: '\ud83c\udf27\ufe0f' }, storm: { n: 'Storm', i: '\u26c8\ufe0f' }, snow: { n: 'Snow', i: '\u2744\ufe0f' }, heat: { n: 'Heatwave', i: '\ud83e\udd75' }, fog: { n: 'Fog', i: '\ud83c\udf2b\ufe0f' } };
+const WXT = [{ clear: 35, cloud: 20, rain: 30, storm: 7, fog: 8 }, { clear: 50, cloud: 15, rain: 15, storm: 8, heat: 12 }, { clear: 30, cloud: 25, rain: 25, storm: 8, fog: 12 }, { clear: 25, cloud: 25, snow: 35, storm: 5, fog: 10 }];
+function weather() {
+  const d = dayOf(S.t); if (S.wx.force && S.wx.d >= d) return;
+  const tb = Object.assign({}, WXT[season()]); if (S.fx.drought > S.t) { tb.rain = 0; tb.storm = 0; tb.heat = (tb.heat || 0) + 25; }
+  if (S.wx.k && tb[S.wx.k]) tb[S.wx.k] += 25; // weather tends to last a few days
+  let tot = 0; for (const k in tb) tot += tb[k]; let r = R() * tot, k0 = 'clear'; for (const k in tb) { r -= tb[k]; if (r <= 0) { k0 = k; break; } }
+  const was = S.wx.k; S.wx = { k: k0, d };
+  if (k0 === 'storm' && was !== 'storm' && R() < 0.35) ev('weather', pick(['A storm rolled over the valley; everyone ran for cover.', 'Thunder over the hills: work stopped early and families huddled at home.']), []);
+  if (k0 === 'heat' && was !== 'heat' && R() < 0.3) ev('weather', 'A heatwave settled on the valley.', []);
+}
+/* ---------- v5: rare events (all from the seeded stream) ---------- */
+function rare() {
+  const s = season(), y = 1 / YDAYS, ns = Object.values(S.nats).filter(n => n.alive), al = alive(), R1 = (tag, text, ids) => { S.stats.rare++; ev('rare', text, ids || [], tag || 'rare'); };
+  if (S.fx.drought && S.t >= S.fx.drought) { S.fx.drought = 0; S.wx = { k: 'rain', d: dayOf(S.t) }; ev('weather', 'The drought broke: rain at last!', []); }
+  else if (!S.fx.drought && s === 1 && R() < 1.2 * y) { S.fx.drought = S.t + (12 + Math.floor(R() * 14)) * DAY; R1('rare', 'A drought settled over the valley: no rain, and the fields are thirsty.'); }
+  if (!(S.fx.bumper > S.t) && s === 2 && R() < 1.1 * y) { S.fx.bumper = S.t + 20 * DAY; for (const n of ns) n.store.f = r2(Math.min(natCap(n), n.store.f + members(n).length * 8)); R1('rare', 'A bumper harvest! The fields are heavy with grain this year.'); }
+  if (s === 0 && R() < 0.5 * y) { let k = 0; for (let i = 0; i < N; i++) if (S.ter[i] === FIELD && fishAdj[i] >= 0) { S.res[i] = 0; k++; } if (k) R1('rare', 'The river flooded the low fields. Everyone reached higher ground; the crops will regrow.'); }
+  if (R() < (al.length === 0 ? 8 : al.length < 20 ? 1.5 : 0.6) * y) arrive(al.length < 5 ? 2 : 1);
+  if (!(S.fx.comet > S.t) && R() < 0.15 * y) { S.fx.comet = S.t + 4 * DAY; for (const c of al) remember(c, 'comet', c.tr.cur > 0.5 ? 8 : c.tr.agg > 0.6 ? -4 : 3); R1('rare', 'A comet blazed across the night sky. The curious stayed up all night; some called it an omen.'); }
+  if (ns.length && R() < 0.5 * y) { const n = pick(ns); const ms = adults(n); if (n.rt && !n.tech[n.rt] && ms.length) { const f = pick(ms); n.prog[n.rt] = r3((n.prog[n.rt] || 0) + TECH[n.rt].cost * 0.35); R1('rare', f.name + ' found ' + pick(['an old ruin covered in carvings', 'a vein of bright copper ore', 'a cave full of strange crystals', 'seeds of a hardy wild grain', 'a buried clay tablet']) + '. ' + n.short + ' is closer to ' + TECH[n.rt].name + '.', [f.id]); } }
+  if (ns.length && R() < 0.35 * y * ns.length) { const n = pick(ns), L = byId[n.leader]; if (L && L.alive) { for (const m of members(n)) if (m !== L) addAff(m, L, -0.12); remember(L, 'scandal', -12); const early = R() < 0.5; if (early) n.nextElection = Math.min(n.nextElection, S.t + 2 * DAY);
+      R1('scandal', 'Scandal in ' + n.short + ': ' + L.name + ' ' + pick(['was caught taking honey cakes from the granary', 'gave the best fields to their own family', 'broke a promise to the elders', 'was overheard mocking the council']) + '.' + (early ? ' The people demand an early vote.' : ''), [L.id]); } }
+  if (R() < 0.4 * y) { const single = al.filter(c => !c.partner && ageOf(c) >= 17 && ageOf(c) <= 45);
+    for (const C of single) { const su = single.filter(o => o !== C && aff(o, C) > 0.2 && !(o.p.length && o.p.some(x => C.p.includes(x)))); if (su.length < 2) continue; const [A, B] = su.slice(0, 2);
+      addAff(A, B, -0.25); addAff(B, A, -0.25); S.bonds[bondKey(A, B)] = 'rivals'; const win = aff(C, A) + R() * 0.3 > aff(C, B) + R() * 0.3 ? A : B, lose = win === A ? B : A;
+      C.rel[win.id] = Math.max(aff(C, win), 0.5); win.rel[C.id] = Math.max(aff(win, C), 0.5); remember(lose, 'heartbreak', -15, C.id);
+      R1('rare', 'Love triangle: ' + A.name + ' and ' + B.name + ' both fell for ' + C.name + '. ' + C.name + ' chose ' + win.name + '; ' + lose.name + ' took it hard.', [C.id, A.id, B.id]); tryPair(C, win); break; } }
+  if (s === 3 && R() < 0.8 * y && al.length > 10) { let k = 0; for (const c of al) if (!c.ill && R() < 0.1) { sicken(c, R() < 0.3 ? 'flu' : 'fever'); k++; } if (k) R1('rare', 'A winter fever went around: ' + k + ' people are in bed.'); }
+}
+function arrive(k) {
+  for (let j = 0; j < k; j++) {
+    let x = 0, y = 0; for (let t = 0; t < 30; t++) { const e = Math.floor(R() * 4); x = e === 0 ? 1 : e === 1 ? W - 2 : 1 + Math.floor(R() * (W - 2)); y = e === 2 ? 1 : e === 3 ? H - 2 : 1 + Math.floor(R() * (H - 2)); if (S.ter[idx(x, y)] !== WATER && route(idx(x, y), idx(S.camp.x, S.camp.y))) break; }
+    const tr = {}; for (const k2 of TR) tr[k2] = r3(0.1 + R() * 0.8);
+    const c = newCit({ name: newName(), col: mixCol(pick(PAL), pick(PAL)), tr, born: S.t - Math.round((18 + R() * 20) * YEAR), gen: 1, x, y });
+    c.stranger = 1; c.sk = seedSkills(c); c.edu = r3(c.tr.cur * 0.3); c.n.f = 70; S.stats.strangers++;
+    for (const o of nearby(c, 30).slice(0, 12)) { c.rel[o.id] = r3((simil(c, o) - 0.5) * 0.4); }
+    const gift = R() < 0.5;
+    ev('rare', 'A stranger named ' + c.name + ' wandered in from beyond the hills' + (gift ? ', humming a tune nobody here knows' : ', looking for a new home') + '.', [c.id], 'rare'); S.stats.rare++;
+    if (gift) compose(c);
+  }
+}
+/* ---------- v5: hunger and migration ---------- */
+function famineCheck(n, ms) {
+  if (!ms.length) return; const hungry = ms.filter(c => c.n.f < 20 || c.hungry > 0).length, bad = hungry >= Math.max(3, ms.length * 0.3) && n.store.f < ms.length * 2;
+  if (bad && !n.famine) { n.famine = S.t; ev('famine', 'Food is running short in ' + n.short + ': ' + hungry + ' of ' + ms.length + ' people are going hungry.', n.leader ? [n.leader] : [], 'famine'); }
+  else if (!bad && n.famine && S.t - n.famine > 3 * DAY) { n.famine = 0; ev('famine', 'The hunger in ' + n.short + ' has eased.', []); }
+}
+function migrateCheck(n, ms) {
+  if (R() > 0.03) return; const others = Object.values(S.nats).filter(o => o.alive && o !== n); if (!others.length) return;
+  const cand = ms.filter(c => ageOf(c) >= 18 && ageOf(c) < 60 && c.id !== n.leader); if (!cand.length) return; const c = pick(cand), L = byId[n.leader];
+  if (!(c.mood < 40 || n.famine || (L && aff(c, L) < -0.1))) return;
+  const score = o => { const m = members(o).slice(0, 20); let s0 = 0; for (const x of m) s0 += aff(c, x); return (m.length ? s0 / m.length : 0) - (o.famine ? 1 : 0) + Math.min(0.2, o.store.f / Math.max(1, members(o).length) * 0.004) - ((n.ties[o.id] === 'rivals') ? 0.1 : 0); };
+  let best = null, bs = score(n) + 0.03; for (const o of others) { const v = score(o); if (v > bs) { bs = v; best = o; } } if (!best) return;
+  const p = byId[c.partner]; if (p && p.alive && L && aff(p, L) > 0.3 && !n.famine) return;
+  const fam = [c]; if (p && p.alive) fam.push(p); const hh = hhOf(c); if (hh) for (const k of hh.kids) { const kk = byId[k]; if (kk && kk.alive && ageOf(kk) < 16) fam.push(kk); }
+  if (hh && hh.home && S.bld[hh.home]) { const b = S.bld[hh.home]; if (dist2(b, best.cap) > 64) { b.gone = true; hh.home = 0; hh.plan = 0; } }
+  for (const x of fam) { setNat(x, best.id); x.jd = -1; } S.stats.migrations++; remember(c, 'move', 4);
+  ev('migrate', fam.map(x => x.name).slice(0, 4).join(', ') + (fam.length > 4 ? ' and family' : '') + ' left ' + n.short + ' for ' + best.short + (n.famine ? ', fleeing hunger.' : c.mood < 40 ? ', hoping for a happier life.' : ', unhappy with ' + (L ? L.name : 'the leader') + '.'), fam.map(x => x.id), 'migrate');
+}
+/* ---------- v5: wishes (the user acting on the world). Validated; randomness from the seeded stream. ---------- */
+const WISH_WX = ['clear', 'rain', 'storm', 'snow', 'heat', 'fog', 'cloud'];
+function intervene(state, w) {
+  use(state); if (!w || typeof w !== 'object') return { ok: false, error: 'not a wish' };
+  const c = byId[+w.id], n = S.nats[+w.nat], live = c && c.alive; let text = '', ids = [];
+  switch (w.k) {
+    case 'gift': if (!live) return { ok: false, error: 'unknown citizen' }; { const hh = hhOf(c); (hh ? hh.store : c.inv).f = r2((hh ? hh.store : c.inv).f + 20); c.tok = Math.min(3, (c.tok || 0) + 1); remember(c, 'blessed', 14); c.n.s = Math.min(100, c.n.s + 20); emo(c, 'gift');
+      text = 'A basket of honey cakes and a carved flute appeared at ' + c.name + "'s door. Nobody saw who left it."; ids = [c.id]; } break;
+    case 'bless': if (!live) return { ok: false, error: 'unknown citizen' }; { const was = c.ill; c.ill = 0; c.n.e = 100; c.n.f = Math.max(c.n.f, 80); remember(c, 'blessed', 16); emo(c, 'hug');
+      text = c.name + (was ? ' woke up healed, as if by a blessing.' : ' felt a warm blessing settle over them.'); ids = [c.id]; } break;
+    case 'muse': if (!live || ageOf(c) < 8) return { ok: false, error: 'unknown or too young' }; { const sg = compose(c, true); return done(state, w, 'The sky inspired ' + c.name + ' to write "' + sg.name + '".', [c.id]); }
+    case 'weather': if (!WISH_WX.includes(w.w)) return { ok: false, error: 'unknown weather' }; S.wx = { k: w.w, d: dayOf(S.t), force: 1 }; text = 'The sky turned: ' + WX[w.w].n.toLowerCase() + ' today, by a wish from above.'; break;
+    case 'festival': if (!n || !n.alive) return { ok: false, error: 'unknown nation' }; if (n.fest && S.t < n.fest.until) return { ok: false, error: 'already celebrating' }; startFestival(n, 'at a wish from the sky'); return done(state, w, '', []);
+    case 'name': { if (!live || ageOf(c) > 1 || c.named) return { ok: false, error: 'only an unnamed baby under one year can be named' }; let nm = String(w.name || '').trim().replace(/\s+/g, ' ');
+      if (!/^[A-Za-z][A-Za-z' -]{1,13}$/.test(nm)) return { ok: false, error: 'names are 2-14 letters' }; nm = nm.charAt(0).toUpperCase() + nm.slice(1).toLowerCase(); if (alive().some(o => o.name === nm)) return { ok: false, error: 'name taken' };
+      const old = c.name; c.name = nm; c.named = 1; text = 'The sky named a newborn: ' + old + ' will be called ' + nm + '.'; ids = [c.id]; break; }
+    case 'stranger': arrive(1); return done(state, w, '', []);
+    default: return { ok: false, error: 'unknown wish' };
+  }
+  return done(state, w, text, ids);
+}
+function done(state, w, text, ids) { if (text) ev('wish', text, ids, 'wish'); S.stats.wishes = (S.stats.wishes || 0) + 1; S.wishes = S.wishes || []; S.wishes.push({ t: S.t, k: w.k, text: text || (S.events[S.events.length - 1] || {}).text || '' }); if (S.wishes.length > 30) S.wishes.shift(); touch(); return { ok: true, text: text || (S.events[S.events.length - 1] || {}).text }; }
+/* ---------- v5: health and notable events, for alerts.js and the in-app feed (read only) ---------- */
+const INTERESTING = { hit: 1, spread: 1, remembered: 1, prodigy: 1, nation: 1, election: 1, leader: 1, rare: 1, scandal: 1, rivalry: 1, record: 1, migrate: 1, wish: 1, extinct: 1 };
+function simDate(t) { return 'Year ' + yearOf(t) + ', ' + SEASONS[Math.floor((t % YEAR) / SEASON)] + ', day ' + ((dayOf(t) % YDAYS) + 1) + ', ' + clock(t); }
+function alerts(state, o) {
+  o = o || {}; use(state);
+  const now = o.now || Date.now(), anchor = o.anchor || { t: state.t, real: state.realAt || now }, realOf = t => anchor.real + (t - anchor.t) * TICK_MS;
+  const wrong = [], interesting = [], Wr = (kind, text) => wrong.push({ kind, text, date: simDate(S.t) });
+  try {
+    if (!o.noStale) { const last = state.servedAt || state.realAt || 0, h = (now - last) / 3600000; if (h > (o.staleHours || 2)) Wr('stale', 'The live world has not been saved for ' + h.toFixed(1) + ' hours: the server tick is late.'); }
+    const tl = state.tickLog || []; if (tl.length >= 3) { const a = tl[tl.length - 3], b = tl[tl.length - 1]; if (b.t === a.t && b.at - a.at > 1800000) Wr('stuck', 'The world clock did not move in the last three ticks.'); }
+    const bad = new Set(); if (!Number.isFinite(state.t) || !Number.isFinite(state.r)) bad.add('clock or random state');
+    for (const c of S.cits) if (c.alive && (!c.n || ![c.n.f, c.n.e, c.n.s, c.x, c.y].every(Number.isFinite))) bad.add('a citizen with broken numbers');
+    for (const id in S.nats) { const n = S.nats[id]; if (n.alive && ![n.store.f, n.store.w, n.store.s].every(v => Number.isFinite(v) && v >= 0)) bad.add('a nation store'); }
+    if (bad.size) Wr('state', 'The saved world has errors: ' + [...bad].slice(0, 3).join(', ') + '.');
+    const al = alive(), pop = al.length;
+    if (!pop) Wr('extinct', 'Nobody is left alive in the valley.');
+    else { if (pop < 15) Wr('population', 'Only ' + pop + ' people are left; the population could collapse.');
+      const ago = (S.hist || []).filter(h => h.t <= S.t - YEAR).pop(); if (ago && pop < ago.p * 0.75) Wr('population', 'The population fell from ' + ago.p + ' to ' + pop + ' in a year.');
+      let fert = 0; for (const id in S.hh) { const h = S.hh[id]; if (h.members.length === 2 && h.members.every(m => byId[m] && byId[m].alive && ageOf(byId[m]) >= 18 && ageOf(byId[m]) <= 44)) fert++; }
+      if (!fert && pop < 40) Wr('population', 'No couple can have children right now: extinction risk.'); }
+    for (const id in S.nats) { const n = S.nats[id]; if (n.alive && n.famine) { const ms = members(n); Wr('famine', 'Famine in ' + n.short + ': ' + ms.filter(c => c.n.f < 20).length + ' of ' + ms.length + ' people are going hungry.'); } }
+    const ai = state.ai || {}; if (ai.error && ai.errAt && now - ai.errAt < 6 * 3600000 && ai.mode !== 'model') Wr('ai', 'AI planning calls are failing: ' + String(ai.error).slice(0, 100));
+  } catch (e) { Wr('state', 'Checking the world failed: ' + String(e && e.message || e).slice(0, 100)); }
+  const since = o.since !== undefined ? o.since : now - 86400000;
+  for (const e of S.events) { if (!e.tag || !INTERESTING[e.tag]) continue; const at = realOf(e.t); if (at <= since || at > now + 60000) continue; interesting.push({ kind: e.tag, text: e.text, date: simDate(e.t), at: new Date(at).toISOString() }); }
+  return { checkedAt: new Date(now).toISOString(), world: { year: yearOf(S.t), date: simDate(S.t), population: alive().length, nations: Object.values(S.nats).filter(n => n.alive).length, weather: S.wx.k }, wrong, interesting };
+}
+function thoughtOf(c) {
+  if (c.ai && c.ai.until >= S.t && c.ai.think) return c.ai.think;
+  if (c.ill) return 'I just want this ' + (c.ill.k === 'injury' ? 'pain' : 'fever') + ' to pass.';
+  const m = (c.mem || []).filter(e => S.t - e.t < 30 * DAY).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0], w = m && byId[m.w] ? byId[m.w].name : '';
+  if (m) { const T = { loss: 'I miss ' + w + ' every day.', birth: 'Little ' + w + ' changes everything.', wed: 'Life with ' + w + ' feels right.', gift: w + ' was so kind to me.', quarrel: 'I am still angry at ' + w + '.', theft: w + ' stole from me. I will not forget.', song: 'A new tune keeps playing in my head.', blessed: 'Something wonderful watched over me.', comet: 'That comet... what did it mean?', heartbreak: 'Why did ' + w + ' not choose me?', calling: 'A new path. I hope I chose well.', scandal: 'They all whisper about me now.', ill: 'I hate being sick.', well: 'Good to be on my feet again.', move: 'A new home, a new start.' }; if (T[m.k]) return T[m.k]; }
+  if (c.n.f < 30) return 'So hungry.'; if (c.mood < 30) return 'Everything feels grey lately.'; if (c.songs && c.songs[0] && S.songs[c.songs[0]] && R0(c) < 0.4) return 'Humming "' + S.songs[c.songs[0]].name + '".';
+  return c.mood > 70 ? 'What a good day.' : 'Just another day in the valley.';
+}
+const R0 = c => hh01(c.id, Math.floor(S.t / 36));
+
 /* ---------- AI intents ---------- */
 const JR_KEEP = 5, JR_CHARS = 300;
-const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest', 'teach', 'learn', 'trade', 'gift', 'reconcile', 'invent', 'festival'];
+const GOALS = ['food', 'wood', 'stone', 'build', 'social', 'explore', 'rest', 'teach', 'learn', 'trade', 'gift', 'reconcile', 'invent', 'festival', 'music'];
 const HOBBY_OK = HOBBIES;
 const DIPLO = ['ally', 'trade', 'share', 'rival'];
 function applyIntents(state, list, untilTicks, meta) {
@@ -1267,7 +1531,7 @@ function brief(state, opts) {
     const rel = Object.entries(c.rel).filter(([k]) => byId[k] && byId[k].alive).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `${k}:${+v.toFixed(1)}`).join(' ');
     const hh = hhOf(c), bonds = { friends: [], rivals: [] };
     for (const k in S.bonds) { const [x, y] = k.split('-').map(Number); if (x === c.id || y === c.id) bonds[S.bonds[k]].push(x === c.id ? y : x); }
-    const extra = `|job ${c.job || '-'}|now ${doing(c)}|skill f${c.sk.f.toFixed(1)} w${c.sk.w.toFixed(1)} s${c.sk.s.toFixed(1)} b${c.sk.b.toFixed(1)}|edu ${c.edu.toFixed(1)}${c.mentor ? '|mentor ' + c.mentor : ''}${bonds.friends.length ? '|friends ' + bonds.friends.slice(0, 4).join(',') : ''}${bonds.rivals.length ? '|rivals ' + bonds.rivals.slice(0, 3).join(',') : ''}`;
+    const extra = `|job ${c.job || '-'}|now ${doing(c)}|skill f${c.sk.f.toFixed(1)} w${c.sk.w.toFixed(1)} s${c.sk.s.toFixed(1)} b${c.sk.b.toFixed(1)}|edu ${c.edu.toFixed(1)}|mood ${Math.round(c.mood || 0)}${c.ill ? '|ill' : ''}${c.songs && c.songs[0] && S.songs[c.songs[0]] ? '|sings "' + S.songs[c.songs[0]].name + '"' : ''}${c.mentor ? '|mentor ' + c.mentor : ''}${bonds.friends.length ? '|friends ' + bonds.friends.slice(0, 4).join(',') : ''}${bonds.rivals.length ? '|rivals ' + bonds.rivals.slice(0, 3).join(',') : ''}`;
     return `${c.id}|${c.name}|age ${Math.floor(ageOf(c))}|tr c${c.tr.coop.toFixed(1)} a${c.tr.amb.toFixed(1)} u${c.tr.cur.toFixed(1)} g${c.tr.agg.toFixed(1)} k${c.tr.gen.toFixed(1)}|needs f${Math.round(c.n.f)} e${Math.round(c.n.e)} s${Math.round(c.n.s)}|nat ${c.nat || '-'}|partner ${c.partner || '-'}|kids ${c.kids.filter(k => byId[k] && byId[k].alive).length}|home ${hh && hh.home ? 'yes' : 'no'}|rel ${rel}${extra}`;
   };
   const adultsL = al.filter(c => ageOf(c) >= 12);
@@ -1277,18 +1541,18 @@ function brief(state, opts) {
     for (const id of ids) { const c = byId[id]; if (!c) continue; if (c.partner) ref.add(c.partner); if (c.mentor) ref.add(c.mentor); for (const p of c.p) ref.add(p);
       for (const [k] of Object.entries(c.rel).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4)) ref.add(+k); }
     others = [...ref].filter(k => !ids.has(k) && byId[k] && byId[k].alive).sort((a, b) => a - b).slice(0, 24).map(k => { const o = byId[k]; return `${o.id}|${o.name}|age ${Math.floor(ageOf(o))}|nat ${o.nat || '-'}`; }); }
-  return { year: yearOf(S.t), season: SEASONS[season()], time: `day ${(dayOf(S.t) % YDAYS) + 1} of 365, ${clock(S.t)}`, population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name + (v.tech ? ' (needs ' + v.tech + ')' : '')])), techs: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name + (v.req.length ? ' (needs ' + v.req.join('+') + ')' : '')])), citizens: cits, others,
+  return { weather: (WX[S.wx.k] || {}).n, year: yearOf(S.t), season: SEASONS[season()], time: `day ${(dayOf(S.t) % YDAYS) + 1} of 365, ${clock(S.t)}`, population: al.length, nations: nats, laws_available: Object.fromEntries(Object.entries(LAWS).map(([k, v]) => [k, v.name + (v.tech ? ' (needs ' + v.tech + ')' : '')])), techs: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name + (v.req.length ? ' (needs ' + v.req.join('+') + ')' : '')])), citizens: cits, others,
     recent: S.events.slice(-8).map(e => e.text) };
 }
 function summary(state) {
   use(state);
   const al = alive(), ns = Object.values(S.nats);
   return { year: yearOf(S.t), t: S.t, pop: al.length, births: S.stats.births, deaths: S.stats.deaths, households: S.stats.households, gens: al.reduce((m, c) => Math.max(m, c.gen), 0),
-    nations: ns.filter(n => n.alive).map(n => ({ name: n.name, leader: (byId[n.leader] || {}).name, laws: n.laws.map(l => LAWS[l.id].name), pop: members(n).length, ties: n.ties, tech: Object.keys(n.tech || {}) })), fallen: ns.filter(n => !n.alive).map(n => n.name), laws: S.stats.laws, elections: S.stats.elections, inventions: S.stats.inventions || 0, gifts: S.stats.gifts || 0, lessons: S.stats.lessons || 0, festivals: S.stats.festivals || 0, quarrels: S.stats.quarrels || 0, trades: S.stats.trades || 0, clock: clock(S.t), day: (dayOf(S.t) % YDAYS) + 1, carts: S.carts.length, archived: (S.arch || []).length, caravans: S.stats.caravans || 0, bonds: Object.values(S.bonds || {}).reduce((o, v) => (o[v] = (o[v] || 0) + 1, o), {}) };
+    nations: ns.filter(n => n.alive).map(n => ({ name: n.name, leader: (byId[n.leader] || {}).name, laws: n.laws.map(l => LAWS[l.id].name), pop: members(n).length, ties: n.ties, tech: Object.keys(n.tech || {}) })), fallen: ns.filter(n => !n.alive).map(n => n.name), laws: S.stats.laws, elections: S.stats.elections, inventions: S.stats.inventions || 0, gifts: S.stats.gifts || 0, lessons: S.stats.lessons || 0, festivals: S.stats.festivals || 0, quarrels: S.stats.quarrels || 0, trades: S.stats.trades || 0, clock: clock(S.t), day: (dayOf(S.t) % YDAYS) + 1, carts: S.carts.length, archived: (S.arch || []).length, caravans: S.stats.caravans || 0, songs: Object.keys(S.songs || {}).length, hits: S.stats.hits || 0, weather: S.wx ? S.wx.k : '', ill: al.filter(c => c.ill).length, strangers: S.stats.strangers || 0, migrations: S.stats.migrations || 0, rare: S.stats.rare || 0, bonds: Object.values(S.bonds || {}).reduce((o, v) => (o[v] = (o[v] || 0) + 1, o), {}) };
 }
 
 const API = { TICK_MS, W, H, N, TPH, DAY, YDAYS, YEAR, SEASON, WATER, GRASS, FIELD, FOREST, STONE, SEASONS, LAWS, BTYPES, GOALS, TR, JOBS, HOBBIES,
   TECH, SKN, DIPLO, hasTech: (n, id) => hasTech(n, id), availTech: n => availTech(n), create, advance, applyIntents, brief, summary, journalOf, recordMirror, JR_KEEP, JR_CHARS, use: s => use(s), ageOf: c => (S.t - c.born) / YEAR, yearOf, seasonOf: t => Math.floor((t % YEAR) / SEASON),
-  hourOf, dayOf, clock, doing: c => doing(c), byId: id => byId[id], members: n => members(n), alive: () => alive(), CAP: Infinity };
+  hourOf, dayOf, clock, doing: c => doing(c), intervene, alerts, simDate, thoughtOf: c => thoughtOf(c), WX, ILL, MOODS, WISH_WX, songs: () => S.songs, song: id => S.songs[id], topSong: n => topSong(n), TICK_MS_: TICK_MS, byId: id => byId[id], members: n => members(n), alive: () => alive(), CAP: Infinity };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BN = API;
 })(typeof self !== 'undefined' ? self : this);

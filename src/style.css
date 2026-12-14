@@ -125,3 +125,11 @@ h3{margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px
 #ticker:empty{display:none}
 #mapWrap.v3 #legend{display:none}
 @media (max-width:520px){#ticker{font-size:11px;bottom:8px;padding:4px 10px}}
+
+.thought{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:10px 0 6px;font-style:italic}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.btn.sm{padding:5px 9px;font-size:12px;border-radius:9px}
+.song{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)}.song .play{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--acc);color:#16120a;font-weight:700;cursor:pointer}
+.mem{font-size:13px;padding:2px 0}.mem.neg{color:#ffb4b4}.mem.pos{color:#c8f5d6}.mem small{color:var(--mut)}.ill{color:#ffd166}
+.law.bad{border-color:#5a2a2e;background:#2a1517}ol.chron{list-style:none;padding:0;margin:0}
+#tabs{overflow-x:auto;scrollbar-width:none;white-space:nowrap}#tabs button{flex:none}
+#wishBox{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:16px}#wishBox code{word-break:break-all}

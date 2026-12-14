@@ -3,7 +3,7 @@
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const BN = require('../src/sim.js');
 const tmp = path.join(__dirname, 'live-copy-ticktest.json');
-const st0 = JSON.parse(fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'live-copy-v4.json')) ? 'live-copy-v4.json' : 'live-copy.json'), 'utf8'));
+const st0 = JSON.parse(fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'live-copy-v5.json')) ? 'live-copy-v5.json' : 'live-copy.json'), 'utf8'));
 st0.realAt = Date.now() - 30 * 60 * 1000; // half an hour behind, like a routine tick
 fs.writeFileSync(tmp, JSON.stringify(st0));
 const env = Object.assign({}, process.env, { XAI_API_KEY: 'test-not-real', GITHUB_TOKEN: '', GH_TOKEN: '' });
@@ -11,7 +11,7 @@ const out = execFileSync('node', ['-r', path.join(__dirname, 'mock-xai.js'), pat
 console.log(out.trim().split('\n').map(l => '  > ' + l).join('\n'));
 const s = JSON.parse(fs.readFileSync(tmp, 'utf8')); BN.use(s);
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); else console.log('ok', m); };
-ok(s.v === 3, 'state migrated to v3 (a sim year is a real week)');
+ok(s.v === 4, 'state migrated to v4 (v5 engine)'); ok((s.tickLog || []).length >= 1, 'tick log written');
 ok(s.ai && s.ai.mode === 'model' && s.ai.applied > 0, 'model plans applied (' + (s.ai && s.ai.applied) + ')');
 const planned = s.cits.filter(c => c.alive && c.ai && c.ai.until >= s.t);
 ok(planned.some(c => ['teach', 'learn', 'gift', 'invent', 'reconcile', 'trade'].includes(c.ai.goal)), 'new goals accepted: ' + [...new Set(planned.map(c => c.ai.goal))].join(','));

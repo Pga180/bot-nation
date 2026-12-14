@@ -4,6 +4,8 @@
      node tick.js --file world.json            work on a local file
      node tick.js --publish                    read/write world.json on the `state` branch of the GitHub repo
      node tick.js --publish --new [--seed N]   start a fresh world (used once)
+     node tick.js --publish --wish '{"k":"festival","nat":2}'   apply a wish (gift, bless, muse, weather, festival, name, stranger) after advancing
+     node tick.js --publish --wish-file wish.txt   same, reading the first {...} in a file (used by the wish workflow)
    Env:
      GITHUB_TOKEN or GH_TOKEN_PGA180   token with contents:write on the repo (only for --publish)
      BN_REPO                           default Pga180/bot-nation
@@ -65,7 +67,7 @@ async function saveRemote(state, head, msg) {
 const SYSTEM = `You voice the citizens of a small, peaceful valley settlement. Each citizen has traits (c=cooperation, a=ambition, u=curiosity, g=aggression, k=generosity, 0-1), needs (f=food, e=energy, s=company, 0-100; low means urgent), skills (f=farming, w=woodcraft, s=masonry, b=building, 0-1), education (edu 0-1), a mentor, lasting friends and rivals, and goods they carry.
 For EACH citizen in "decide_for" choose their plan for the next while. Stay in character with their traits, needs, skills, relationships (rel id:affinity -1..1), nation, its laws and its technology. Each citizen keeps a private journal: "journal" holds their last entries (oldest first) and "legacy" is sometimes a last line left by a parent who has died. Let those shape what they think and say, and continue their story rather than repeating it.
 Citizens live a daily round on their own (sleep at home, meals, work at a job, evening hobbies); your plan shapes which work, hobby and company they choose for the next few days.
-Goals: food, wood, stone, build, social, explore, rest; teach (pass a skill to "target", needs real skill), learn (study under "target" or their mentor), trade (swap carried goods with "target"), gift (give "target" something), reconcile (make up with "target", usually a rival), invent (work on the nation's research; may set "invent" to one of the nation's can_research ids), festival (leaders only, when festival_ready). Nations research technology (fire, pottery, farming, wheel, writing, bronze, mill, roads, medicine, library) and each discovery changes daily life.
+Goals: food, wood, stone, build, social, explore, rest; teach (pass a skill to "target", needs real skill), learn (study under "target" or their mentor), trade (swap carried goods with "target"), gift (give "target" something), reconcile (make up with "target", usually a rival), invent (work on the nation's research; may set "invent" to one of the nation's can_research ids), festival (leaders only, when festival_ready), music (play and compose songs; may become a musician). Weather, each citizen's mood (0-100), illness and the song they sing are shown; let them colour what citizens feel and say. Nations research technology (fire, pottery, farming, wheel, writing, bronze, mill, roads, medicine, library) and each discovery changes daily life.
 Return ONLY JSON: {"a":[{"id":<id>,"goal":"<one goal above>","target":<citizen id the goal is aimed at, or 0>,"invent":"<tech id from their nation's can_research, or empty>","talk":<citizen id to seek out or 0>,"hobby":"<evening pastime: fish|story|music|garden|carve|read|games|walk|pray|teach|fire, or empty>","say":["2 short lines this citizen says aloud, max 12 words each, plain words, may use {name} for the listener"],"reply":"one short line they say when someone talks to them","pair":<id of an unpartnered adult they wish to form a household with, or 0>,"vote":<id they back for leader in their nation, or 0>,"laws":{"<law_id>":1 or -1 for laws they support or oppose},"propose":"<law_id the citizen wants passed, only if they lead a nation, else empty>","diplo":{"<other nation id>":"ally|rival|trade|share"} (only for nation leaders, else omit),"think":"under 8 words","journal":"1-2 first-person sentences, max 25 words, a private diary entry about what is on their mind right now"}]}`;
 async function pickModel(key) {
   const want = process.env.XAI_MODEL || 'grok-4.20-0309-non-reasoning';
@@ -175,6 +177,12 @@ async function main() {
   if (due > 0) BN.advance(state, due);
   state.realAt = skipped ? now - ((now - state.realAt) % TICK_MS) : state.realAt + due * TICK_MS;
   if (skipped) log('skipped', skipped, 'ticks (tick had not run for a while)');
+  // 1b. wishes from the owner (validated by the engine; at most 5 per run)
+  let wishTxt = opt('--wish', null); const wf = opt('--wish-file', null); if (wf && fs.existsSync(wf)) wishTxt = fs.readFileSync(wf, 'utf8');
+  if (wishTxt) { const results = []; const m = wishTxt.match(/\{[\s\S]*?\}/g) || [];
+    for (const j of m.slice(0, 5)) { let w = null; try { w = JSON.parse(j); } catch (e) { results.push('could not read: ' + j.slice(0, 60)); continue; } const r = BN.intervene(state, w); results.push(r.ok ? 'granted: ' + r.text : 'refused: ' + r.error); }
+    if (!m.length) results.push('no wish found');
+    log('wishes:', results.join(' | ')); if (opt('--wish-result', null)) fs.writeFileSync(opt('--wish-result'), results.join('\n')); }
   // 2. ask the model for new intents
   const key = process.env.XAI_API_KEY;
   const lastAi = (state.ai && state.ai.realAt) || 0;
@@ -200,6 +208,7 @@ async function main() {
     } catch (e) { log('mirror round failed (world state unchanged by it):', String(e.message || e).slice(0, 160)); }
   }
   state.rev = (state.rev || 0) + 1;
+  state.tickLog = (state.tickLog || []).concat([{ at: now, t: state.t, due, pop: BN.alive().length }]).slice(-12);
   state.servedAt = now;
   const sm = BN.summary(state);
   const msg = `tick: year ${sm.year}, ${sm.pop} people, ${sm.nations.length} nation(s), t=${state.t}`;

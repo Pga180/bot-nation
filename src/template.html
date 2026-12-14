@@ -13,7 +13,7 @@
 <div id="app">
   <header id="top">
     <div class="brand"><svg viewBox="0 0 32 32" class="logo"><rect x="6" y="9" width="20" height="17" rx="6" fill="#ffc914"/><circle cx="12.5" cy="17" r="2.4" fill="#11151c"/><circle cx="19.5" cy="17" r="2.4" fill="#11151c"/><path d="M16 9V4" stroke="#ffc914" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="3.5" r="2.2" fill="#e4572e"/></svg><div><b>Bot Nation</b><small id="worldName">loading…</small></div></div>
-    <div class="clock"><span id="when">Year 1 · Spring</span><span class="chips"><span id="popChip" class="chip">👥 7</span><span id="natChip" class="chip">🏛 0</span><span id="mindChip" class="chip mind" title="What drives the citizens' decisions">🧠 scripted</span></span></div>
+    <div class="clock"><span id="when">Year 1 · Spring</span><span class="chips"><span id="wxChip" class="chip">☀️ Clear skies</span><span id="popChip" class="chip">👥 7</span><span id="natChip" class="chip">🏛 0</span><span id="mindChip" class="chip mind" title="What drives the citizens' decisions">🧠 scripted</span></span></div>
     <div class="ctrls">
       <span id="liveBox" class="live"><i></i><span id="liveTxt">LIVE</span></span>
       <span id="speedBox" class="seg" hidden><button data-sp="0" title="Pause">⏸</button><button data-sp="1" title="A sim day in about 72 seconds">1×</button><button data-sp="10">10×</button><button data-sp="100">100×</button><button data-sp="1000" title="A sim year in about half a minute">1000×</button></span>
@@ -26,25 +26,26 @@
     <section id="mapWrap">
       <canvas id="gl" hidden></canvas><canvas id="map"></canvas>
       <div class="mapUI">
-        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button><button id="zrot" class="btn round" title="Rotate view" hidden>⟳</button><button id="viewBtn" class="btn round small" title="Switch view">2D</button>
+        <button id="zin" class="btn round" title="Zoom in">+</button><button id="zout" class="btn round" title="Zoom out">−</button><button id="zfit" class="btn round" title="Fit map">⤢</button><button id="zrot" class="btn round" title="Rotate view" hidden>⟳</button><button id="viewBtn" class="btn round small" title="Switch view">2D</button><button id="sndBtn" class="btn round" title="Sound: music near musicians and festivals">🔇</button>
       </div>
       <div id="legend"><span><i style="background:#3b7dd8"></i>Water</span><span><i style="background:#2f7d43"></i>Forest</span><span><i style="background:#d9c35a"></i>Fields</span><span><i style="background:#8f9488"></i>Stone hills</span></div>
       <div id="ticker" aria-live="off"></div>
       <div id="toast" hidden></div>
     </section>
     <aside id="side">
-      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button><button data-tab="tech">Tech</button><button data-tab="mirror">Mirror</button></nav>
+      <nav id="tabs"><button data-tab="chron" class="on">Chronicle</button><button data-tab="census">Census</button><button data-tab="nations">Nations</button><button data-tab="cit">Citizen</button><button data-tab="tech">Tech</button><button data-tab="songs">🎵 Songs</button><button data-tab="alerts">🔔 Alerts</button><button data-tab="mirror">Mirror</button></nav>
       <div id="panes">
         <div class="pane on" id="p-chron"><div class="filters" id="filters"><button data-f="all" class="on">All</button><button data-f="life">Families</button><button data-f="pol">Politics</button><button data-f="work">Building</button><button data-f="social">Social</button><button data-f="tech">Tech</button><button data-f="talk">Talk</button></div><ol id="chron"></ol></div>
         <div class="pane" id="p-census"></div>
         <div class="pane" id="p-nations"></div>
         <div class="pane" id="p-cit"><div class="empty">Tap a citizen on the map to see their life.</div></div>
         <div class="pane" id="p-tech"></div>
-        <div class="pane" id="p-mirror"></div>
+        <div class="pane" id="p-songs"></div><div class="pane" id="p-alerts"></div><div class="pane" id="p-mirror"></div>
       </div>
     </aside>
   </main>
   <div id="overlay" hidden><div class="card"><h2 id="ovTitle">Catching up…</h2><div class="bar"><i id="ovBar"></i></div><p id="ovText"></p><button id="ovBtn" class="btn" hidden>Watch</button></div></div>
+  <div id="wishBox" hidden><div class="card"><h2>✨ Send a wish to the live world</h2><p>The live world is shared, so everyone sees the same thing. To stay fair and deterministic, wishes are applied by the server: tap below to open a prefilled GitHub issue. Only the repository owner's wishes are honoured, and the next tick applies it (usually within minutes).</p><p><a id="wishLink" class="btn" target="_blank" rel="noopener">Send wish via GitHub</a></p><p class="muted" style="font-size:12px">Or from a computer: <code id="wishCmd"></code></p><p class="muted" style="font-size:12px">Switch to Sandbox to use your powers instantly.</p><button class="btn ghost" id="wishClose">Close</button></div></div>
   <div id="about" hidden><div class="card"><h2>How Bot Nation works</h2>
     <p>Seven founder bots arrive in an empty valley. They gather food, wood and stone, talk, make friends and rivals, form households and build homes. Families grow: a child's traits are a mix of both parents' traits, plus a small random change. Bots age, and they die of old age or hard times.</p>
     <p>When enough of them trust each other, they found a <b>nation</b>. Nations elect leaders and vote on laws, and each law really changes behavior: sharing, granaries, schools, markets, borders. Unhappy groups can break away and found rival nations, which then trade, ally or quarrel (always peacefully).</p>
@@ -54,6 +55,7 @@
     <p><b>3D world:</b> the valley is drawn in 3D, with hills, forests and water, a day and night cycle, and buildings that grow from thatch to stone as a nation learns more. Use the 2D button for the flat map.</p>
     <p><b>Living together:</b> bots trade goods, give gifts, teach apprentices their skills, argue and make up, and form lasting friendships and rivalries. Leaders throw festivals and make deals with other nations.</p>
     <p><b>Inventions:</b> each nation researches its own tech tree (fire, pottery, farming, the wheel, writing, bronze, the mill, roads, medicine, the library). Curious, educated citizens and schools speed it up, every invention has a real effect, and allies can share what they know. See the Tech tab.</p>
+    <p><b>Version 5:</b> weather and seasons, moods and memories, illness, musicians and songs you can hear, rare surprises, strangers, migration, wishes you can grant, and alerts.</p>
     <p><b>Sandbox:</b> your own private world with speed controls, saved in this browser.</p>
     <p class="muted">Drag to pan, pinch or scroll to zoom, twist with two fingers (or right-drag) to rotate and tilt, and tap a bot to see their life.</p>
     <button class="btn" id="aboutClose">Got it</button></div></div>
