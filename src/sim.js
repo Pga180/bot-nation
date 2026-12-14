@@ -1351,10 +1351,14 @@ function carrySong(a, b) { if (R() > 0.5) return; const sg = topSong(a); if (!sg
 function songsDaily() {
   const al = alive(), cnt = {}, nn = {};
   for (const c of al) for (const id of c.songs || []) { cnt[id] = (cnt[id] || 0) + 1; if (c.nat) (nn[id] = nn[id] || {})[c.nat] = 1; }
-  const need = Math.max(12, Math.ceil(al.length * 0.45));
+  // a hit is genuinely rare: a majority of the valley knows it, it crossed into a second nation when several exist,
+  // and each nation (and the valley as a whole) gets at most about one new hit per sim year
+  const need = Math.max(12, Math.floor(al.length / 2) + 1), natsAlive = Object.values(S.nats).filter(n => n.alive).length;
+  const recent = {}; let recentAll = 0;
+  for (const id in S.songs) { const h = S.songs[id]; if (h.hit && S.t - h.hit < YEAR) { recent[h.nat || 0] = 1; recentAll++; } }
   for (const id in S.songs) { const sg = S.songs[id]; sg.kn = cnt[id] || 0; sg.pk = Math.max(sg.pk || 0, sg.kn);
     const ns = Object.keys(nn[id] || {}).map(Number); for (const x of ns) if (!sg.ns.includes(x)) { sg.ns.push(x); const to = S.nats[x], fr = S.nats[sg.nat]; if (to && fr && sg.ns.length === 2) ev('song', '"' + sg.name + '" spread from ' + fr.short + ' to ' + to.short + '.', [], 'spread'); }
-    if (!sg.hit && !sg.anthem && sg.kn >= need) { sg.hit = S.t; S.stats.hits++; const by = byId[sg.by]; ev('song', '\u266a "' + sg.name + '" by ' + sg.bn + ' is the song everyone is humming' + (by && !by.alive ? ', long after its composer passed' : '') + '.', [sg.by], 'hit'); } }
+    if (!sg.hit && !sg.anthem && sg.kn >= need && (natsAlive < 2 || ns.length >= 2) && !recent[sg.nat || 0] && recentAll < Math.max(1, natsAlive)) { recent[sg.nat || 0] = 1; recentAll++; sg.hit = S.t; S.stats.hits++; const by = byId[sg.by]; ev('song', '\u266a "' + sg.name + '" by ' + sg.bn + ' is the song everyone is humming' + (by && !by.alive ? ', long after its composer passed' : '') + '.', [sg.by], 'hit'); } }
 }
 function pruneSongs() {
   for (const id in S.songs) { const sg = S.songs[id]; if (!sg.kn && !sg.hit && !sg.anthem && S.t - sg.t > YEAR / 2) delete S.songs[id]; }

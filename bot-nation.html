@@ -1556,10 +1556,14 @@ function carrySong(a, b) { if (R() > 0.5) return; const sg = topSong(a); if (!sg
 function songsDaily() {
   const al = alive(), cnt = {}, nn = {};
   for (const c of al) for (const id of c.songs || []) { cnt[id] = (cnt[id] || 0) + 1; if (c.nat) (nn[id] = nn[id] || {})[c.nat] = 1; }
-  const need = Math.max(12, Math.ceil(al.length * 0.45));
+  // a hit is genuinely rare: a majority of the valley knows it, it crossed into a second nation when several exist,
+  // and each nation (and the valley as a whole) gets at most about one new hit per sim year
+  const need = Math.max(12, Math.floor(al.length / 2) + 1), natsAlive = Object.values(S.nats).filter(n => n.alive).length;
+  const recent = {}; let recentAll = 0;
+  for (const id in S.songs) { const h = S.songs[id]; if (h.hit && S.t - h.hit < YEAR) { recent[h.nat || 0] = 1; recentAll++; } }
   for (const id in S.songs) { const sg = S.songs[id]; sg.kn = cnt[id] || 0; sg.pk = Math.max(sg.pk || 0, sg.kn);
     const ns = Object.keys(nn[id] || {}).map(Number); for (const x of ns) if (!sg.ns.includes(x)) { sg.ns.push(x); const to = S.nats[x], fr = S.nats[sg.nat]; if (to && fr && sg.ns.length === 2) ev('song', '"' + sg.name + '" spread from ' + fr.short + ' to ' + to.short + '.', [], 'spread'); }
-    if (!sg.hit && !sg.anthem && sg.kn >= need) { sg.hit = S.t; S.stats.hits++; const by = byId[sg.by]; ev('song', '\u266a "' + sg.name + '" by ' + sg.bn + ' is the song everyone is humming' + (by && !by.alive ? ', long after its composer passed' : '') + '.', [sg.by], 'hit'); } }
+    if (!sg.hit && !sg.anthem && sg.kn >= need && (natsAlive < 2 || ns.length >= 2) && !recent[sg.nat || 0] && recentAll < Math.max(1, natsAlive)) { recent[sg.nat || 0] = 1; recentAll++; sg.hit = S.t; S.stats.hits++; const by = byId[sg.by]; ev('song', '\u266a "' + sg.name + '" by ' + sg.bn + ' is the song everyone is humming' + (by && !by.alive ? ', long after its composer passed' : '') + '.', [sg.by], 'hit'); } }
 }
 function pruneSongs() {
   for (const id in S.songs) { const sg = S.songs[id]; if (!sg.kn && !sg.hit && !sg.anthem && S.t - sg.t > YEAR / 2) delete S.songs[id]; }
@@ -2820,7 +2824,7 @@ function songLine(sg, extra) { if (!sg) return ''; const by = BN.byId(sg.by); re
 function songsOf(c) { const ids = (c.songs || []).filter(id => BN.song(id)); if (!ids.length) return ''; return '<h3>Songs ' + esc(c.name) + ' sings</h3>' + ids.map(id => songLine(BN.song(id), id === ids[0] ? ' · favourite' : '')).join(''); }
 function renderSongs() { const p = $('#p-songs'), all = Object.values(BN.songs() || {}); const top = all.slice().sort((a, b) => (b.kn || 0) - (a.kn || 0) || b.t - a.t).slice(0, 25), recent = all.slice().sort((a, b) => b.t - a.t).slice(0, 8);
   p.innerHTML = '<div class="mq"><b>Songs of the valley</b><span class="muted">Musicians and music lovers compose songs from what they live through. Songs spread person to person, at festivals and with caravans, and outlive their composers. Tap ▶ to hear one (synthesised from the song itself).</span></div><div class="acts"><button id="sndBtn2" class="btn ghost sm">' + (Snd.on ? '🔊 Ambient music on' : '🔇 Ambient music off') + '</button></div><h3>Most sung</h3>' + (top.map(sg => songLine(sg)).join('') || '<div class="empty">No songs yet.</div>') + '<h3>Newest</h3>' + recent.map(sg => songLine(sg, ' · ' + when(sg.t))).join('');
-  bindPlay(p); $('#sndBtn2').onclick = () => { toggleSound(); renderSongs(); }; }
+  bindPlay(p); $('#sndBtn2').onclick = () => toggleSound(); }
 function bindPlay(root) { root.querySelectorAll('.play[data-song]').forEach(b => b.onclick = e => { e.stopPropagation(); const sg = BN.song(+b.dataset.song); if (sg) { Snd.play(sg, 0.8); toast('♪ ' + sg.name + ' by ' + sg.bn); } }); }
 function actBtns(c) { const W = (o, l) => "<button class='btn ghost sm' data-wish='" + JSON.stringify(o) + "'>" + l + '</button>'; let h = W({ k: 'gift', id: c.id }, '🎁 Gift') + W({ k: 'bless', id: c.id }, '✨ Bless') + (BN.ageOf(c) >= 8 ? W({ k: 'muse', id: c.id }, '🎵 Inspire a song') : '') + '<button class="btn ghost sm" id="followBtn2">🎥 Follow-cam</button>'; if (BN.ageOf(c) < 1 && !c.named) h += '<button class="btn ghost sm" data-name="' + c.id + '">✏️ Name this baby</button>'; return h; }
 function skyHtml() { const W = (o, l) => "<button class='btn ghost sm' data-wish='" + JSON.stringify(o) + "'>" + l + '</button>'; return '<h3>Powers of the sky</h3><div class="acts">' + ['clear', 'rain', 'storm', 'snow', 'heat', 'fog'].map(w => W({ k: 'weather', w }, BN.WX[w].i + ' ' + BN.WX[w].n)).join('') + W({ k: 'stranger' }, '🧳 Send a stranger') + '</div><p class="muted" style="font-size:12px">In your sandbox a wish happens at once. In the shared live world it goes through GitHub (only the owner\'s wishes are honoured) and lands with the next tick.</p>'; }
@@ -2852,7 +2856,7 @@ const Snd = { ctx: null, on: !!prefs.sound, cur: null, until: 0,
       t += len; }
     this.until = performance.now() + (t - ctx.currentTime) * 1000; return t - t0;
   } };
-function toggleSound() { Snd.on = !Snd.on; prefs.sound = Snd.on; savePrefs(); if (Snd.on) Snd.ensure(); else Snd.stop(); $('#sndBtn').textContent = Snd.on ? '🔊' : '🔇'; toast(Snd.on ? '🔊 Ambient music on: zoom in near musicians or a festival to hear them.' : '🔇 Sound off'); }
+function toggleSound() { Snd.on = !Snd.on; prefs.sound = Snd.on; savePrefs(); if (Snd.on) Snd.ensure(); else Snd.stop(); $('#sndBtn').textContent = Snd.on ? '🔊' : '🔇'; const b2 = document.getElementById('sndBtn2'); if (b2) b2.textContent = Snd.on ? '🔊 Ambient music on' : '🔇 Ambient music off'; toast(Snd.on ? '🔊 Ambient music on: zoom in near musicians or a festival to hear them.' : '🔇 Sound off'); }
 let ambAt = 0;
 function ambient(now) {
   if (!Snd.on || !S || now - ambAt < 1000 || performance.now() < Snd.until + 3500) return; ambAt = now;
